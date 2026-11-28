@@ -1,0 +1,1140 @@
+/*
+  MINHA TV — app principal
+  Duas TVs separadas (anos 90 e anos 2000). Só uma existe na tela por vez:
+  ao trocar, a TV antiga é desligada, o player dela é destruído e a outra é montada do zero.
+  Cada TV guarda o próprio canal, volume e filtro.
+*/
+{
+  'use strict';
+
+  const CFG = window.MINHA_TV;
+  const G = window.Grade;
+  const $ = (s, raiz = document) => raiz.querySelector(s);
+  const ID_OK = /^[A-Za-z0-9_-]{11}$/;
+
+  /* ---------- memória do navegador ---------- */
+  const MEM = {
+    // Só aceita o que tiver o mesmo tipo do valor padrão (memória corrompida não derruba o site).
+    ler(k, padrao) {
+      try {
+        const v = localStorage.getItem('minhatv:' + k);
+        if (v == null) return padrao;
+        const r = JSON.parse(v);
+        if (padrao === undefined) return r;
+        const tipo = (x) => (x === null ? 'null' : Array.isArray(x) ? 'array' : typeof x);
+        return tipo(r) === tipo(padrao) ? r : padrao;
+      } catch (e) { return padrao; }
+    },
+    gravar(k, v) { try { localStorage.setItem('minhatv:' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const limitar = (n, a, b) => Math.max(a, Math.min(b, n));
+
+  let extras = limparExtras(MEM.ler('extras', null));      // vídeos que você adicionou neste navegador
+  let doArquivo = limparExtras(null);                       // vídeos do arquivo meus-videos.json (se existir)
+  const titulos = MEM.ler('titulos', {});                   // títulos descobertos no YouTube
+  const duracoes = MEM.ler('duracoes', {});                 // durações descobertas pelo player
+  const ruins = MEM.ler('ruins', {});                       // vídeos que deram erro (id -> quando)
+  const TRES_DIAS = 3 * 24 * 3600e3;
+  Object.keys(ruins).forEach((id) => { if (Date.now() - ruins[id] > TRES_DIAS) delete ruins[id]; });
+
+  function limparExtras(j) {
+    const out = { adicionados: {}, escondidos: [], duracoes: {} };
+    if (!j || typeof j !== 'object') return out;
+    const tvsOk = new Set(CFG.tvs.map((t) => t.id));
+    const add = j.adicionados && typeof j.adicionados === 'object' ? j.adicionados : {};
+    Object.keys(add).forEach((tv) => {
+      if (!tvsOk.has(tv) || !add[tv] || typeof add[tv] !== 'object') return;
+      Object.keys(add[tv]).forEach((num) => {
+        if (!/^\d{1,3}$/.test(num) || !Array.isArray(add[tv][num])) return;
+        const lista = add[tv][num].filter((v) => v && ID_OK.test(v.id)).map((v) => {
+          const n = { id: v.id, t: typeof v.t === 'string' ? v.t.slice(0, 140) : '' };
+          if (typeof v.dias === 'string' && /^[A-Za-z_|,; ]{1,60}$/.test(v.dias)) n.dias = v.dias;
+          if (typeof v.per === 'string' && /^[A-Za-zÃã_|,; ]{1,40}$/.test(v.per)) n.per = v.per;
+          if (typeof v.h === 'string' && /^\d{1,2}-\d{1,2}(,\d{1,2}-\d{1,2})*$/.test(v.h)) n.h = v.h;
+          ['kids', 'musica', 'intervalo'].forEach((k) => { if (v[k] === true) n[k] = true; });
+          if (Number.isFinite(v.d) && v.d > 0) n.d = Math.round(v.d);
+          return n;
+        });
+        if (lista.length) { out.adicionados[tv] = out.adicionados[tv] || {}; out.adicionados[tv][num] = lista; }
+      });
+    });
+    if (Array.isArray(j.escondidos)) out.escondidos = j.escondidos.filter((id) => ID_OK.test(id));
+    if (j.duracoes && typeof j.duracoes === 'object') {
+      Object.keys(j.duracoes).forEach((id) => { const d = j.duracoes[id]; if (ID_OK.test(id) && Number.isFinite(d) && d > 0) out.duracoes[id] = Math.round(d); });
+    }
+    return out;
+  }
+
+  const tvCfg = (id) => CFG.tvs.find((t) => t.id === id) || CFG.tvs[0];
+
+  // Canais da TV = vídeos iniciais + meus-videos.json + o que você adicionou, menos os escondidos.
+  function canaisDe(tvId) {
+    const esc = new Set([...doArquivo.escondidos, ...extras.escondidos]);
+    return tvCfg(tvId).canais.map((c) => {
+      const deArq = ((doArquivo.adicionados[tvId] || {})[c.num]) || [];
+      const meus = ((extras.adicionados[tvId] || {})[c.num]) || [];
+      const vistos = new Set();
+      const videos = [];
+      [...c.videos, ...deArq, ...meus].forEach((v) => {
+        if (!v || !v.id || vistos.has(v.id) || esc.has(v.id)) return;
+        vistos.add(v.id);
+        videos.push(Object.assign({}, v, { t: v.t || titulos[v.id] || 'Vídeo do YouTube' }));
+      });
+      return { num: c.num, nome: c.nome, videos };
+    });
+  }
+
+  /* ---------- estado ---------- */
+  let era = null;            // id da TV na tela
+  let est = null;            // { canal, volume, mudo, filtro } da TV na tela
+  let canais = [];
+  let el = {};               // elementos da TV na tela
+  let player = null, playerPronto = false, ligada = false;
+  let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
+  let atual = null;          // o que está passando
+  let ultimoFim = null;      // proteção contra repetir um vídeo que acabou de terminar
+  let timers = {};
+  const MODO_TV = /[?&]modo=tv(&|$)/.test(location.search); // /tv: a TV ocupa a tela toda (Smart TV)
+  let geracao = 0;           // muda a cada desmontagem: carregamentos antigos não mexem na TV nova
+  let trocaPendente = null;  // troca de TV esperando a animação terminar
+  let chiadoRAF = 0;
+  let digitos = '', digitosT = null;
+
+  /* ---------- modos (cada TV guarda o seu) ---------- */
+  const MODOS = [
+    { id: 'classico', nome: 'Clássico', desc: () => 'Maior variedade: cada canal sorteia os programas dele, a qualquer hora' },
+    { id: 'aovivo', nome: 'Ao Vivo', desc: () => 'Cada canal passa o que passava no dia e na hora em que você está assistindo' },
+    { id: 'kids', nome: 'Kids', desc: () => 'Só desenhos e programas infantis, de todos os canais' },
+    { id: 'musica', nome: 'Música', desc: () => tvCfg(era).musica || 'Só clipes, um atrás do outro' }
+  ];
+  const ICONES = {
+    classico: '<svg viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="12" rx="2"/><path d="M8 3l4 4 4-4"/></svg>',
+    aovivo: '<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="1.6"/><path d="M12 10v11M8 21l4-11 4 11M9.5 16h5"/><path d="M8.4 4.6a5 5 0 0 0 0 6.8M15.6 4.6a5 5 0 0 1 0 6.8"/></svg>',
+    kids: '<svg viewBox="0 0 24 24"><path d="M12 2.5v3.5"/><path d="M4.5 9.5C4.5 7.6 7.9 6 12 6s7.5 1.6 7.5 3.5L12 21.5z"/><path d="M4.5 9.5c0 1.9 3.4 3.5 7.5 3.5s7.5-1.6 7.5-3.5"/></svg>',
+    musica: '<svg viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg>'
+  };
+  const modoNome = (id) => (MODOS.find((m) => m.id === id) || MODOS[1]).nome;
+  const emLista = () => !!est && (est.modo === 'kids' || est.modo === 'musica');
+  let listas = {};    // listas sorteadas dos modos Kids e Música
+  let posLista = {};  // em que ponto de cada lista estamos
+
+  function listaDoModo(modo) {
+    if (!listas[modo]) {
+      const todos = [];
+      canais.forEach((c) => c.videos.forEach((v) => { if (v[modo]) todos.push(Object.assign({}, v, { origem: c })); }));
+      listas[modo] = G.embaralhar(todos, Math.random());
+      posLista[modo] = 0;
+    }
+    return listas[modo].filter((v) => !ruins[v.id]);
+  }
+
+  const salvarEstado = () => { if (era && est) MEM.gravar('estado:' + era, est); };
+  const duracoesTodas = () => Object.assign({}, doArquivo.duracoes, duracoes);
+
+  /* ---------- sons feitos na hora (sem arquivos) ---------- */
+  const som = (() => {
+    let ac = null, ruido = null, ganho = null;
+    const ctx = () => {
+      if (!ac) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; try { ac = new AC(); } catch (e) { return null; } }
+      if (ac.state === 'suspended') ac.resume().catch(() => {});
+      return ac;
+    };
+    const vol = () => (est && !est.mudo ? est.volume / 100 : 0);
+    function chiado(liga) {
+      const a = ctx(); if (!a) return;
+      if (liga && !ruido && vol() > 0) {
+        const buf = a.createBuffer(1, a.sampleRate, a.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+        ruido = a.createBufferSource(); ruido.buffer = buf; ruido.loop = true;
+        const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = era === 'anos90' ? 2600 : 4200; f.Q.value = 0.5;
+        ganho = a.createGain(); ganho.gain.value = 0.16 * vol();
+        ruido.connect(f).connect(ganho).connect(a.destination); ruido.start();
+      } else if (!liga && ruido) {
+        const r = ruido, g = ganho; ruido = null; ganho = null;
+        try { g.gain.setTargetAtTime(0, a.currentTime, 0.04); r.stop(a.currentTime + 0.25); } catch (e) {}
+      }
+    }
+    function bip(freq, dur, tipo, forca) {
+      const a = ctx(); if (!a || vol() === 0) return;
+      const o = a.createOscillator(), g = a.createGain();
+      o.type = tipo || 'square'; o.frequency.value = freq;
+      g.gain.value = (forca || 0.04) * Math.max(0.3, vol());
+      o.connect(g).connect(a.destination); o.start();
+      g.gain.setTargetAtTime(0, a.currentTime + dur * 0.5, dur * 0.3);
+      o.stop(a.currentTime + dur + 0.15);
+    }
+    return {
+      chiado,
+      clique: () => bip(era === 'anos90' ? 1500 : 2400, 0.03, 'square', 0.03),
+      liga: () => { if (era === 'anos90') { bip(90, 0.18, 'sine', 0.2); bip(15000, 0.3, 'sine', 0.008); } else { bip(660, 0.09, 'sine', 0.06); setTimeout(() => bip(990, 0.12, 'sine', 0.06), 90); } },
+      parar: () => chiado(false),
+      destravar: () => { ctx(); }
+    };
+  })();
+
+  /* ---------- YouTube ---------- */
+  let ytPromessa = null;
+  function carregarYT() {
+    if (ytPromessa) return ytPromessa;
+    ytPromessa = new Promise((ok, falha) => {
+      if (window.YT && window.YT.Player) { ok(window.YT); return; }
+      const antes = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = () => { if (typeof antes === 'function') { try { antes(); } catch (e) {} } ok(window.YT); };
+      const s = document.createElement('script');
+      s.src = 'https://www.youtube.com/iframe_api';
+      s.async = true;
+      s.onerror = () => { ytPromessa = null; falha(new Error('sem YouTube')); };
+      document.head.appendChild(s);
+    });
+    return ytPromessa;
+  }
+
+  /* ---------- desenho das TVs ---------- */
+  function telaHTML(msgDesligada) {
+    return `
+      <div class="tela">
+        <div class="ponto-player"></div>
+        <canvas class="chiado" width="160" height="120" aria-hidden="true"></canvas>
+        <div class="scan"></div>
+        <div class="osd" aria-hidden="true">
+          <div class="osd-canal"></div>
+          <div class="osd-info"><b class="osd-nome"></b><span class="osd-titulo"></span></div>
+          <div class="osd-vol"><span class="osd-vtxt">VOL</span><div class="barra"></div></div>
+          <div class="osd-msg"></div>
+        </div>
+        <div class="desligada">${msgDesligada}</div>
+        <button type="button" class="toque">▶ Toque para assistir</button>
+        <div class="vidro"></div>
+        <button type="button" class="sair-cinema" data-acao="tela">Sair da tela cheia</button>
+      </div>`;
+  }
+
+  // O mesmo modelo de TV nas duas épocas (as cores mudam pelo CSS: .tv90 / .tv2000).
+  function htmlTV(tv) {
+    return `
+      <div class="antenas" aria-hidden="true"><i class="ant esq"></i><i class="ant dir"></i><b class="domo"></b></div>
+      <div class="corpo">
+        <div class="frente">
+          <div class="col-tela">
+            <span class="serie">${escHtml(tv.rotulo)}</span>
+            <div class="aro">${telaHTML(era === 'anos90' ? 'Aperte ⏻ para ligar a TV' : 'Aperte ⏻ para ligar')}</div>
+            <span class="logo">${escHtml(tv.marca)}</span>
+          </div>
+          <div class="col-botoes">
+            <div class="knob" data-knob="canal"><i class="ponteiro"></i>
+              <button type="button" class="meia menos" data-acao="canal-" aria-label="Canal anterior"></button>
+              <button type="button" class="meia mais" data-acao="canal+" aria-label="Próximo canal"></button>
+            </div>
+            <span class="knob-rotulo">− CANAL +</span>
+            <div class="knob" data-knob="volume"><i class="ponteiro"></i>
+              <button type="button" class="meia menos" data-acao="vol-" aria-label="Diminuir volume"></button>
+              <button type="button" class="meia mais" data-acao="vol+" aria-label="Aumentar volume"></button>
+            </div>
+            <span class="knob-rotulo">− VOLUME +</span>
+            <div class="alto-falante"></div>
+            <div class="liga-linha">
+              <button type="button" class="bt-power" data-acao="liga" aria-label="Liga e desliga">⏻</button>
+              <span class="led"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="pernas" aria-hidden="true"><i class="perna t1"></i><i class="perna t2"></i><i class="perna f1"></i><i class="perna f2"></i></div>
+`;
+  }
+
+  function montarTV() {
+    const tv = tvCfg(era);
+    const sec = document.createElement('section');
+    sec.className = 'tv entrando ' + (era === 'anos90' ? 'tv90' : 'tv2000');
+    sec.setAttribute('aria-label', 'TV ' + tv.rotulo + ' (' + tv.anos + ')');
+    sec.innerHTML = MODO_TV ? telaHTML('Aperte OK para ligar a TV') : htmlTV(tv);
+    $('#sala').replaceChildren(sec); // replaceChildren garante: nunca duas TVs ao mesmo tempo
+    el = {
+      tv: sec, tela: $('.tela', sec), ponto: $('.ponto-player', sec), chiado: $('.chiado', sec),
+      canal: $('.osd-canal', sec), info: $('.osd-info', sec), nome: $('.osd-nome', sec), titulo: $('.osd-titulo', sec),
+      vol: $('.osd-vol', sec), vtxt: $('.osd-vtxt', sec), barra: $('.barra', sec), msg: $('.osd-msg', sec),
+      toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec)
+    };
+    el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} });
+    sec.classList.toggle('filtro', !!est.filtro);
+    atualizarKnobs();
+    atualizarBotoes();
+    setTimeout(() => sec.classList.remove('entrando'), 500);
+  }
+
+  /* ---------- trocar de TV ---------- */
+  function desmontar() {
+    Object.values(timers).forEach(clearTimeout); timers = {};
+    som.parar();
+    if (chiadoRAF) cancelAnimationFrame(chiadoRAF); chiadoRAF = 0;
+    if (player) { try { player.destroy(); } catch (e) {} }
+    player = null; playerPronto = false; ligada = false; atual = null; ultimoFim = null;
+    sleepMin = 0;
+    geracao++;
+    sairCinema();
+  }
+
+  function trocarTV(id, ligarDepois) {
+    if (!CFG.tvs.some((t) => t.id === id) || id === era) return;
+    // trocas seguidas: só a última vale, e lembra se a TV estava ligada antes da primeira
+    const deveLigar = !!ligarDepois || !!(trocaPendente && trocaPendente.ligar);
+    if (trocaPendente) { clearTimeout(trocaPendente.timer); trocaPendente = null; }
+    const velha = el.tv;
+    desmontar();
+    era = id;
+    MEM.gravar('era', id);
+    document.body.dataset.era = id;
+    document.title = CFG.nome + ' · ' + tvCfg(id).rotulo;
+    if (location.hash.slice(1) !== id) { try { history.replaceState(null, '', '#' + id); } catch (e) {} }
+    est = Object.assign({ canal: 0, volume: 60, mudo: false, filtro: id === 'anos90', modo: 'aovivo' }, MEM.ler('estado:' + id, {}));
+    if (!MODOS.some((m) => m.id === est.modo)) est.modo = 'aovivo';
+    est.mudo = est.mudo === true;
+    if (typeof est.filtro !== 'boolean') est.filtro = id === 'anos90';
+    listas = {}; posLista = {};
+    canais = canaisDe(id);
+    est.canal = limitar(est.canal | 0, 0, canais.length - 1);
+    est.volume = limitar(est.volume | 0, 0, 100);
+    atualizarSeletor();
+    salvarEstado(); // grava já os valores consertados
+    const montar = () => { trocaPendente = null; montarTV(); if (deveLigar) ligar(); };
+    if (velha && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      velha.classList.add('saindo');
+      trocaPendente = { ligar: deveLigar, timer: setTimeout(montar, 220) };
+    } else montar();
+  }
+
+  function atualizarSeletor() {
+    document.querySelectorAll('#seletor button').forEach((b) => {
+      const sel = b.dataset.tv === era;
+      b.setAttribute('aria-selected', sel ? 'true' : 'false');
+      b.tabIndex = sel ? 0 : -1;
+    });
+  }
+
+  /* ---------- ligar / desligar ---------- */
+  async function ligar() {
+    if (ligada || !el.tv) return;
+    if (location.protocol === 'file:') {
+      aviso('Abra o site por um endereço http (veja o LEIA-ME). O YouTube não toca em arquivo aberto direto.');
+    }
+    ligada = true;
+    semYT = false;
+    if (MODO_TV) mostrarParTV(false);
+    som.destravar();
+    el.tv.classList.add('ligada', 'ligando');
+    setTimeout(() => el.tv && el.tv.classList.remove('ligando'), 650);
+    som.liga();
+    atualizarKnobs(); atualizarBotoes();
+    mensagem('');
+    chiar(true);
+    mostrarCanal();
+    const minhaGeracao = geracao;
+    let YTok = true;
+    try { await carregarYT(); } catch (e) { YTok = false; }
+    if (!ligada || minhaGeracao !== geracao) return; // desligou ou trocou de TV enquanto carregava
+    if (!YTok) { semYT = true; sintonizar(); return; }
+    if (!player) criarPlayer(); else sintonizar();
+  }
+
+  function desligar() {
+    if (!ligada) return;
+    ligada = false;
+    sleepMin = 0;
+    if (MODO_TV) mostrarParTV(true);
+    Object.values(timers).forEach(clearTimeout); timers = {};
+    chiar(false);
+    if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
+    el.tv.classList.remove('ligada', 'precisa-toque');
+    el.tela.classList.remove('precisa-toque');
+    [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
+    mensagem('');
+    atual = null;
+    atualizarKnobs(); atualizarBotoes();
+  }
+
+  function criarPlayer() {
+    playerPronto = false;
+    player = new YT.Player(el.ponto, {
+      host: 'https://www.youtube-nocookie.com',
+      width: '100%', height: '100%',
+      playerVars: {
+        autoplay: 1, controls: 0, disablekb: 1, fs: 0, iv_load_policy: 3, playsinline: 1,
+        rel: 0, hl: 'pt-BR', cc_load_policy: 0, origin: location.origin
+      },
+      events: {
+        onReady: () => { playerPronto = true; nomearQuadro(); aplicarVolume(); if (ligada) sintonizar(); },
+        onStateChange: aoMudarEstado,
+        onError: aoErro
+      }
+    });
+  }
+
+  // Dá nome ao quadro do vídeo (leitores de tela anunciam o canal e o programa).
+  function nomearQuadro() {
+    try {
+      const f = player && player.getIframe && player.getIframe();
+      if (!f) return;
+      const c = (atual && atual.origem) || canais[est.canal];
+      f.setAttribute('title', 'TV ' + tvCfg(era).rotulo + ' · canal ' + c.num + ' ' + c.nome + (atual ? ' · ' + atual.video.t : ''));
+    } catch (e) {}
+  }
+
+  /* ---------- o que entra no ar ---------- */
+  // fim = true quando o vídeo anterior acabou sozinho (no Clássico entra um intervalo).
+  function escolher(fim) {
+    const modo = est.modo;
+    const canal = canais[est.canal];
+    if (modo === 'kids' || modo === 'musica') {
+      const lista = listaDoModo(modo);
+      if (!lista.length) return { vazio: modo === 'kids' ? 'Nenhum programa marcado como Kids.' : 'Nenhum clipe marcado como Música.' };
+      const i = (((posLista[modo] || 0) % lista.length) + lista.length) % lista.length;
+      return { video: lista[i], inicio: 0, origem: lista[i].origem };
+    }
+    if (modo === 'classico') {
+      const ok = canal.videos.filter((v) => !ruins[v.id]);
+      if (!ok.length) return null;
+      const progs = ok.filter((v) => !v.intervalo), ints = ok.filter((v) => v.intervalo);
+      const ultimo = atual && atual.video.id;
+      const sortear = (l) => { const s2 = l.length > 1 ? l.filter((v) => v.id !== ultimo) : l; return s2[Math.floor(Math.random() * s2.length)]; };
+      if (fim && atual && !atual.video.intervalo && ints.length) return { video: sortear(ints), inicio: 0 };
+      const video = sortear(progs.length ? progs : ints);
+      const d = duracoesTodas()[video.id];
+      return { video, inicio: !fim && d > 300 ? Math.floor(Math.random() * d * 0.6) : 0 };
+    }
+    const prog = G.programacao(era, canal, Date.now(), { ruins, duracoes: duracoesTodas() });
+    if (!prog) return null;
+    let video = prog.video, inicio = prog.inicio;
+    const acabouAgora = ultimoFim && ultimoFim.id === video.id && Date.now() - ultimoFim.quando < 6000;
+    if (prog.resta < 4 || acabouAgora) { video = prog.proximo; inicio = 0; }
+    return { video, inicio };
+  }
+
+  function sintonizar(fim) {
+    if (!ligada) return;
+    clearTimeout(timers.toque);
+    el.tela.classList.remove('precisa-toque');
+    mostrarCanal();
+    chiar(true);
+    mensagem('');
+    const esc = escolher(fim === true);
+    if (!esc || esc.vazio) {
+      atual = null;
+      if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
+      mensagem(esc && esc.vazio ? 'SEM SINAL\n' + esc.vazio + ' Marque vídeos em “Meus vídeos”.' : 'SEM SINAL\nNenhum vídeo neste canal. Adicione em “Meus vídeos”.');
+      return;
+    }
+    let inicio = esc.inicio;
+    const d = duracoesTodas()[esc.video.id];
+    if (d && inicio > d - 3) inicio = 0;
+    atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false };
+    if (semYT) { // sem YouTube: mostra o canal e o programa, com chiado mudo
+      som.chiado(false);
+      mostrarInfo(-1);
+      mensagem('SEM SINAL DO YOUTUBE\nNesta prévia o vídeo não toca');
+      return;
+    }
+    if (!playerPronto) return; // o onReady chama de novo
+    try { player.loadVideoById({ videoId: esc.video.id, startSeconds: Math.floor(inicio) }); } catch (e) {}
+    nomearQuadro();
+    aplicarVolume();
+    mostrarInfo(4000);
+    vigiarToque(0);
+    publicarEstado();
+  }
+
+  // Se o navegador bloquear o play automático, aparece "Toque para assistir".
+  function vigiarToque(tentativa) {
+    clearTimeout(timers.toque);
+    timers.toque = setTimeout(() => {
+      if (!ligada || !player || !atual || atual.tocando) return;
+      let s = -1;
+      try { s = player.getPlayerState(); } catch (e) {}
+      if (s === 3 && tentativa < 4) { vigiarToque(tentativa + 1); return; } // ainda carregando
+      if (s !== 1) el.tela.classList.add('precisa-toque');
+    }, 3500);
+  }
+
+  function aoMudarEstado(e) {
+    if (!window.YT || !ligada) return;
+    const S = YT.PlayerState;
+    if (e.data === S.PLAYING) {
+      if (atual) atual.tocando = true;
+      el.tela.classList.remove('precisa-toque');
+      chiar(false);
+      aprender();
+    } else if (e.data === S.ENDED) {
+      aprender();
+      if (atual) ultimoFim = { id: atual.video.id, quando: Date.now() };
+      if (emLista()) posLista[est.modo] = (posLista[est.modo] || 0) + 1;
+      sintonizar(true); // o modo decide o próximo
+    } else if (e.data === S.PAUSED && atual && atual.tocando) {
+      // pausou clicando no vídeo: deixa pausado, como um videocassete
+    }
+  }
+
+  // Guarda a duração e o título reais, para a grade ficar certinha.
+  function aprender() {
+    if (!atual || !player) return;
+    const id = atual.video.id;
+    try {
+      const d = Math.round(player.getDuration());
+      if (d > 0 && duracoes[id] !== d) { duracoes[id] = d; MEM.gravar('duracoes', duracoes); }
+      const dados = player.getVideoData ? player.getVideoData() : null;
+      if (dados && dados.title && !titulos[id]) {
+        titulos[id] = String(dados.title).slice(0, 140); MEM.gravar('titulos', titulos);
+        if (atual.video.t === 'Vídeo do YouTube') { atual.video.t = titulos[id]; mostrarInfo(3000); publicarEstado(); }
+      }
+    } catch (e) {}
+  }
+
+  function aoErro() {
+    if (!atual) return;
+    const id = atual.video.id;
+    ruins[id] = Date.now(); MEM.gravar('ruins', ruins);
+    aviso('Esse vídeo saiu do YouTube ou não pode passar aqui. Pulando…');
+    clearTimeout(timers.erro);
+    timers.erro = setTimeout(sintonizar, 500);
+  }
+
+  /* ---------- canal, volume, números ---------- */
+  function mudarCanal(delta) {
+    if (emLista()) {
+      posLista[est.modo] = (posLista[est.modo] || 0) + delta;
+      if (ligada) sintonizar(); else aviso('Ligue a TV primeiro');
+      return;
+    }
+    est.canal = (est.canal + delta + canais.length) % canais.length;
+    salvarEstado();
+    if (ligada) sintonizar();
+    else { mostrarCanal(); aviso('Canal ' + canais[est.canal].num + ' · ' + canais[est.canal].nome + ' — aperte ⏻ para ligar'); }
+  }
+  function irParaCanal(i) {
+    if (i < 0 || i >= canais.length) return;
+    est.canal = i; salvarEstado();
+    if (ligada) sintonizar(); else ligar();
+  }
+  function digitar(n) {
+    if (!ligada) return;
+    if (emLista()) { aviso('No modo ' + modoNome(est.modo) + ', use Canal ▲▼ para trocar'); return; }
+    digitos = (digitos + n).slice(-2);
+    el.canal.textContent = digitos.length === 1 ? digitos + '-' : digitos;
+    piscar(el.canal, 2500);
+    clearTimeout(digitosT);
+    const fechar = () => {
+      const alvo = canais.findIndex((c) => Number(c.num) === Number(digitos));
+      digitos = '';
+      if (alvo >= 0) irParaCanal(alvo); else { el.canal.textContent = '--'; piscar(el.canal, 1200); }
+    };
+    if (digitos.length === 2) fechar(); else digitosT = setTimeout(fechar, 1300);
+  }
+  function mudarVolume(delta) {
+    est.volume = limitar(est.volume + delta, 0, 100);
+    est.mudo = false;
+    aplicarVolume(); mostrarVolume(); salvarEstado(); atualizarBotoes(); atualizarKnobs();
+  }
+  function alternarMudo() { est.mudo = !est.mudo; aplicarVolume(); mostrarVolume(); salvarEstado(); atualizarBotoes(); }
+  function aplicarVolume() {
+    if (!player || !playerPronto) return;
+    try { player.setVolume(est.volume); if (est.mudo || est.volume === 0) player.mute(); else player.unMute(); } catch (e) {}
+  }
+  function alternarFiltro() {
+    est.filtro = !est.filtro; el.tv.classList.toggle('filtro', est.filtro); salvarEstado(); atualizarBotoes();
+    aviso(est.filtro ? 'Filtro de TV de tubo ligado' : 'Filtro de TV de tubo desligado');
+  }
+
+  /* ---------- letreiros na tela ---------- */
+  function piscar(no, ms) {
+    no.classList.add('mostra'); clearTimeout(no._t);
+    if (ms > 0) no._t = setTimeout(() => no.classList.remove('mostra'), ms);
+  }
+  function mostrarCanal() {
+    const c = canais[est.canal];
+    el.canal.textContent = '';
+    if (emLista()) el.canal.textContent = est.modo === 'kids' ? 'KIDS' : '♪ MÚSICA';
+    else if (era === 'anos90') {
+      const n = document.createElement('span'); n.textContent = c.num;
+      const nome = document.createElement('small'); nome.textContent = c.nome.toUpperCase();
+      el.canal.append(n, nome);
+    } else el.canal.textContent = c.num + ' ' + c.nome.toUpperCase();
+    if (ligada) piscar(el.canal, 3500);
+    atualizarKnobs();
+  }
+  function mostrarInfo(ms) {
+    if (!ligada) return;
+    const c = (atual && atual.origem) || canais[est.canal];
+    el.nome.textContent = (emLista() ? modoNome(est.modo).toUpperCase() + ' · ' : '') + 'CANAL ' + c.num + ' · ' + c.nome.toUpperCase();
+    el.titulo.textContent = atual ? atual.video.t : '';
+    el.vol.classList.remove('mostra'); // volume e informações não aparecem juntos
+    piscar(el.info, ms || 5000);
+  }
+  function mostrarVolume() {
+    if (!ligada) return;
+    el.barra.style.setProperty('--v', est.mudo ? 0 : est.volume);
+    el.vtxt.textContent = est.mudo ? 'MUDO' : 'VOL ' + est.volume;
+    el.info.classList.remove('mostra');
+    piscar(el.vol, 1800);
+  }
+  function mensagem(txt) {
+    el.msg.textContent = '';
+    if (!txt) { el.msg.classList.remove('mostra'); return; }
+    const caixa = document.createElement('span');
+    caixa.className = 'caixa';
+    txt.split('\n').forEach((linha, i) => {
+      const n = document.createElement(i ? 'small' : 'b');
+      n.textContent = linha; caixa.appendChild(n);
+    });
+    el.msg.appendChild(caixa);
+    el.msg.classList.add('mostra');
+  }
+
+  function chiar(liga) {
+    el.tela.classList.toggle('chiando', liga);
+    som.chiado(liga && ligada);
+    if (liga && !chiadoRAF) desenharChiado();
+  }
+  function desenharChiado() {
+    const c = el.chiado, ctx = c.getContext('2d');
+    if (!ctx) return;
+    const img = ctx.createImageData(c.width, c.height), d = img.data;
+    const azul = era === 'anos2000';
+    const passo = () => {
+      if (!el.tela || !el.tela.classList.contains('chiando') || el.chiado !== c) { chiadoRAF = 0; return; }
+      for (let i = 0; i < d.length; i += 4) {
+        const v = (Math.random() * 255) | 0;
+        d[i] = azul ? v * 0.75 : v; d[i + 1] = azul ? v * 0.85 : v; d[i + 2] = v; d[i + 3] = 255;
+      }
+      ctx.putImageData(img, 0, 0);
+      chiadoRAF = requestAnimationFrame(passo);
+    };
+    passo();
+  }
+
+  // Os botões giratórios da TV viram conforme o canal e o volume.
+  function atualizarKnobs() {
+    if (!el.knobCanal || !est) return;
+    const n = Math.max(1, canais.length - 1);
+    el.knobCanal.style.setProperty('--giro', (-135 + 270 * est.canal / n) + 'deg');
+    el.knobVol.style.setProperty('--giro', (-135 + 270 * est.volume / 100) + 'deg');
+  }
+
+  function atualizarBotoes() {
+    if (!est) return;
+    const power = $('.botoeira [data-acao=liga]');
+    if (power) power.setAttribute('aria-pressed', ligada ? 'true' : 'false');
+    const mudo = $('.botoeira [data-acao=mudo]');
+    if (mudo) mudo.setAttribute('aria-pressed', est.mudo ? 'true' : 'false');
+    const modo = $('#dockModo');
+    if (modo) modo.textContent = modoNome(est.modo);
+    const filtro = $('.dock [data-acao=filtro]');
+    if (filtro) filtro.setAttribute('aria-pressed', est.filtro ? 'true' : 'false');
+    document.body.classList.toggle('tv-ligada', ligada);
+    publicarEstado();
+  }
+
+  /* ---------- sleep: a TV desliga sozinha ---------- */
+  const SLEEP = [0, 15, 30, 60, 90];
+  let sleepMin = 0;
+  function alternarSleep() {
+    if (!ligada) { aviso('Ligue a TV primeiro'); return; }
+    sleepMin = SLEEP[(SLEEP.indexOf(sleepMin) + 1) % SLEEP.length];
+    clearTimeout(timers.sleep);
+    if (sleepMin) timers.sleep = setTimeout(() => { aviso('Boa noite! A TV desligou sozinha (sleep).'); desligar(); }, sleepMin * 60e3);
+    el.canal.textContent = sleepMin ? 'SLEEP ' + sleepMin : 'SLEEP --';
+    el.info.classList.remove('mostra'); piscar(el.canal, 2500);
+    aviso(sleepMin ? `A TV desliga sozinha em ${sleepMin} minutos` : 'Sleep desligado');
+    atualizarBotoes();
+  }
+
+  /* ---------- tela cheia ---------- */
+  function telaCheia() {
+    if (!el.tela) return;
+    const doc = document;
+    if (el.tv.classList.contains('cinema')) { sairCinema(); return; }
+    if (doc.fullscreenElement || doc.webkitFullscreenElement) { (doc.exitFullscreen || doc.webkitExitFullscreen).call(doc); return; }
+    const pedir = el.tela.requestFullscreen || el.tela.webkitRequestFullscreen;
+    if (pedir) {
+      try {
+        const r = pedir.call(el.tela);
+        if (r && r.catch) r.catch(() => el.tv.classList.add('cinema'));
+      } catch (e) { el.tv.classList.add('cinema'); }
+    } else el.tv.classList.add('cinema'); // iPhone: "modo cinema" ocupando a tela
+  }
+  function sairCinema() { if (el.tv) el.tv.classList.remove('cinema'); }
+
+  /* ---------- guia de programação ---------- */
+  const NOMES_DIA = { DOM: 'domingo', SEG: 'segunda', TER: 'terça', QUA: 'quarta', QUI: 'quinta', SEX: 'sexta', SAB: 'sábado' };
+  function abrirGuia() {
+    const agora = Date.now();
+    const d = G.diaTV(agora), h = new Date(agora);
+    const hora = String(h.getHours()).padStart(2, '0') + 'h' + String(h.getMinutes()).padStart(2, '0');
+    $('#guiaTitulo').textContent = 'Guia · ' + tvCfg(era).rotulo;
+    $('#guiaPeriodo').textContent = 'Ao vivo agora: ' + NOMES_DIA[d.dia] + ', ' + hora + '. ' +
+      (est.modo === 'aovivo' ? 'Toque num canal para assistir.' : 'Você está no modo ' + modoNome(est.modo) + '; tocar num canal volta para o Ao Vivo.');
+    const opc = { ruins, duracoes: duracoesTodas() };
+    $('#guiaLista').innerHTML = canais.map((c, i) => {
+      const pr = G.programacao(era, c, agora, opc);
+      const dep = G.depois(era, c, agora, opc);
+      return `<li class="${i === est.canal && !emLista() ? 'atual' : ''}"><button type="button" data-canal="${i}">
+        <span class="g-num">${escHtml(c.num)}</span>
+        <span class="g-txt"><b>${escHtml(c.nome)}</b>
+          <span>Agora: ${pr ? escHtml(pr.video.t) : 'sem vídeos'}</span>
+          <small>Depois: ${dep ? escHtml(dep.t) : '—'}</small></span>
+      </button></li>`;
+    }).join('');
+    $('#dlgGuia').showModal();
+    const sel = $('#guiaLista .atual button') || $('#guiaLista button');
+    if (sel) sel.focus();
+    publicarEstado();
+  }
+  $('#guiaLista').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-canal]'); if (!b) return;
+    $('#dlgGuia').close();
+    if (est.modo !== 'aovivo') { est.modo = 'aovivo'; salvarEstado(); atualizarBotoes(); aviso('Modo Ao Vivo'); }
+    irParaCanal(Number(b.dataset.canal));
+  });
+
+  /* ---------- menu de modos ---------- */
+  function abrirModos() {
+    $('#modosTitulo').textContent = 'MODOS · ' + tvCfg(era).rotulo.toUpperCase();
+    $('#listaModos').innerHTML = MODOS.map((m) => `<li><button type="button" data-modo="${m.id}" class="${m.id === est.modo ? 'atual' : ''}">
+        <span class="m-ico" aria-hidden="true">${ICONES[m.id]}</span>
+        <span class="m-txt"><b>${escHtml(m.nome.toUpperCase())}</b><small>${escHtml(m.desc())}</small></span>
+        ${m.id === est.modo ? '<em>ATUAL</em>' : '<em></em>'}
+      </button></li>`).join('');
+    $('#dlgModos').showModal();
+    const b = $('#listaModos .atual'); if (b) b.focus();
+    publicarEstado();
+  }
+  function escolherModo(id) {
+    $('#dlgModos').close();
+    if (!MODOS.some((m) => m.id === id)) return;
+    const mudou = est.modo !== id;
+    est.modo = id; salvarEstado(); atualizarBotoes();
+    if (id === 'kids' || id === 'musica') listas[id] = null; // novo sorteio a cada vez
+    aviso('Modo ' + modoNome(id));
+    if (!ligada) ligar(); else if (mudou || emLista()) sintonizar();
+  }
+  $('#listaModos').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-modo]'); if (!b) return;
+    som.clique(); escolherModo(b.dataset.modo);
+  });
+
+  /* ---------- meus vídeos ---------- */
+  const pTv = $('#pTv'), pCanal = $('#pCanal'), pLista = $('#pLista');
+  const statusP = (t) => { $('#pStatus').textContent = t; };
+  const statusB = (t) => { $('#pStatus2').textContent = t; };
+
+  function abrirPainel() {
+    pTv.innerHTML = CFG.tvs.map((t) => `<option value="${escHtml(t.id)}">${escHtml(t.rotulo)} (${escHtml(t.anos)})</option>`).join('');
+    pTv.value = era;
+    preencherCanais();
+    statusP(''); statusB('');
+    renderLista();
+    $('#dlgPainel').showModal();
+  }
+  function preencherCanais() {
+    const tv = tvCfg(pTv.value);
+    pCanal.innerHTML = tv.canais.map((c) => `<option value="${escHtml(c.num)}">${escHtml(c.num)} · ${escHtml(c.nome)}</option>`).join('');
+    if (pTv.value === era) pCanal.value = canais[est.canal].num;
+  }
+  pTv.addEventListener('change', () => { preencherCanais(); renderLista(); });
+  {
+    const rot = (h) => (h === 24 ? '24h (meia-noite)' : String(h % 24).padStart(2, '0') + 'h');
+    const horas = (desloc) => Array.from({ length: 24 }, (_, i) => 5 + desloc + i).map((h) => (h > 24 ? h - 24 : h));
+    $('#pDe').innerHTML = '<option value="">qualquer hora</option>' + horas(0).map((h) => `<option value="${h % 24}">${rot(h % 24)}</option>`).join('');
+    $('#pAte').innerHTML = '<option value="">qualquer hora</option>' + horas(1).map((h) => `<option value="${h}">${rot(h)}</option>`).join('');
+  }
+  pCanal.addEventListener('change', renderLista);
+
+  function renderLista() {
+    const tvId = pTv.value, num = pCanal.value;
+    const base = (tvCfg(tvId).canais.find((c) => c.num === num) || { videos: [] }).videos;
+    const esc = new Set([...extras.escondidos, ...doArquivo.escondidos]);
+    const linhas = [
+      ...(((extras.adicionados[tvId] || {})[num]) || []).map((v) => ({ v, tipo: 'seu' })),
+      ...(((doArquivo.adicionados[tvId] || {})[num]) || []).map((v) => ({ v, tipo: 'arquivo' })),
+      ...base.map((v) => ({ v, tipo: 'base' }))
+    ];
+    const vistos = new Set();
+    const html = linhas.filter(({ v }) => !vistos.has(v.id) && vistos.add(v.id)).map(({ v, tipo }) => {
+      const off = esc.has(v.id);
+      const det = [tipo === 'seu' ? 'Adicionado por você' : tipo === 'arquivo' ? 'Do meus-videos.json' : 'Vídeo inicial'];
+      if (v.dias && v.dias !== 'TODOS') det.push(v.dias);
+      if (v.h) det.push(v.h.replace(/(\d+)-(\d+)/g, '$1h às $2h'));
+      else if (v.per) det.push(v.per);
+      if (v.kids) det.push('Kids');
+      if (v.musica) det.push('Música');
+      if (v.intervalo) det.push('Intervalo');
+      if (ruins[v.id]) det.push('indisponível no YouTube');
+      const botao = tipo === 'seu'
+        ? `<button type="button" data-apagar="${escHtml(v.id)}">Apagar</button>`
+        : `<button type="button" data-esconder="${escHtml(v.id)}">${off ? 'Mostrar' : 'Esconder'}</button>`;
+      return `<li class="${off ? 'off' : ''}"><span class="pl-t">${escHtml(v.t || titulos[v.id] || 'Vídeo do YouTube')}<small>${escHtml(det.join(' · '))}</small></span>
+        <a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">Ver</a>${botao}</li>`;
+    });
+    pLista.innerHTML = html.join('') || '<li class="vazio">Nenhum vídeo neste canal ainda.</li>';
+    const noAr = linhas.filter(({ v }) => !esc.has(v.id)).length;
+    $('#pConta').textContent = '· ' + noAr + ' no ar';
+  }
+
+  pLista.addEventListener('click', (e) => {
+    const apagar = e.target.closest('[data-apagar]');
+    const esconder = e.target.closest('[data-esconder]');
+    const tvId = pTv.value, num = pCanal.value;
+    if (apagar) {
+      const lista = (extras.adicionados[tvId] || {})[num] || [];
+      extras.adicionados[tvId][num] = lista.filter((v) => v.id !== apagar.dataset.apagar);
+      statusP('Vídeo apagado.');
+    } else if (esconder) {
+      const id = esconder.dataset.esconder;
+      extras.escondidos = extras.escondidos.includes(id) ? extras.escondidos.filter((x) => x !== id) : [...extras.escondidos, id];
+    } else return;
+    salvarExtras();
+  });
+
+  $('#pAdd').addEventListener('click', () => {
+    const ids = [...new Set($('#pLinks').value.split(/\s+/).map(G.extrairId).filter(Boolean))];
+    if (!ids.length) { statusP('Cole pelo menos um link do YouTube (ex.: https://youtu.be/abc123XYZ00).'); return; }
+    const de = $('#pDe').value, ate = $('#pAte').value;
+    if ((de === '') !== (ate === '')) { statusP('Escolha as duas horas (das… até…), ou deixe as duas em “qualquer hora”.'); return; }
+    if (de !== '' && Number(de) % 24 === Number(ate) % 24) { statusP('A hora de começo e de fim não podem ser iguais.'); return; }
+    const marcas = { kids: $('#pKids').checked, musica: $('#pMusica').checked, intervalo: $('#pIntervalo').checked };
+    const tvId = pTv.value, num = pCanal.value, dias = $('#pDias').value;
+    const titulo = $('#pTitulo').value.trim().slice(0, 140);
+    extras.adicionados[tvId] = extras.adicionados[tvId] || {};
+    const lista = extras.adicionados[tvId][num] = extras.adicionados[tvId][num] || [];
+    const jaNoCanal = new Set([
+      ...(tvCfg(tvId).canais.find((c) => c.num === num) || { videos: [] }).videos.map((v) => v.id),
+      ...(((doArquivo.adicionados[tvId] || {})[num]) || []).map((v) => v.id)
+    ]);
+    let novos = 0;
+    ids.forEach((id) => {
+      if (jaNoCanal.has(id)) { extras.escondidos = extras.escondidos.filter((x) => x !== id); return; } // só volta a mostrar
+      if (lista.some((v) => v.id === id)) return;
+      const v = { id, t: ids.length === 1 ? titulo : '' };
+      if (dias !== 'TODOS') v.dias = dias;
+      if (de !== '') v.h = String(de).padStart(2, '0') + '-' + String(ate).padStart(2, '0');
+      Object.keys(marcas).forEach((k) => { if (marcas[k]) v[k] = true; });
+      lista.push(v); novos++;
+      extras.escondidos = extras.escondidos.filter((x) => x !== id);
+      delete ruins[id];
+    });
+    MEM.gravar('ruins', ruins);
+    $('#pLinks').value = ''; $('#pTitulo').value = '';
+    ['#pKids', '#pMusica', '#pIntervalo'].forEach((q) => { $(q).checked = false; });
+    statusP(novos ? `${novos} vídeo${novos > 1 ? 's adicionados' : ' adicionado'} no canal ${num}.` : 'Esses vídeos já estavam nesse canal.');
+    salvarExtras();
+    buscarTitulos(ids);
+  });
+
+  // Busca o nome do vídeo no YouTube (e avisa se o dono não deixa passar fora do YouTube).
+  async function buscarTitulos(ids) {
+    let bloqueados = 0;
+    for (const id of ids) {
+      if (titulos[id]) continue;
+      try {
+        const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+        if (r.status === 401 || r.status === 403) { bloqueados++; continue; }
+        if (!r.ok) continue;
+        const j = await r.json();
+        if (j && j.title) titulos[id] = String(j.title).slice(0, 140);
+      } catch (e) { /* sem problema: o título aparece quando o vídeo tocar */ }
+    }
+    MEM.gravar('titulos', titulos);
+    if (bloqueados) statusP(`Atenção: ${bloqueados} vídeo(s) não podem passar fora do YouTube (o dono bloqueou). A TV vai pular eles.`);
+    recarregarCanais();
+    if ($('#dlgPainel').open) renderLista();
+  }
+
+  function salvarExtras() {
+    MEM.gravar('extras', extras);
+    recarregarCanais();
+    if ($('#dlgPainel').open) renderLista();
+  }
+
+  function recarregarCanais() {
+    if (!era) return;
+    const idAtual = atual && atual.video.id;
+    canais = canaisDe(era);
+    listas = {};
+    est.canal = limitar(est.canal, 0, canais.length - 1);
+    // se o vídeo que estava passando foi apagado/escondido, troca na hora
+    if (ligada && idAtual && !canais[est.canal].videos.some((v) => v.id === idAtual)) sintonizar();
+  }
+
+  function textoBackup() {
+    return JSON.stringify({ versao: 1, adicionados: extras.adicionados, escondidos: extras.escondidos, duracoes: duracoesTodas() }, null, 2);
+  }
+  $('#pBaixar').addEventListener('click', () => {
+    try {
+      const url = URL.createObjectURL(new Blob([textoBackup()], { type: 'application/json' }));
+      const a = document.createElement('a');
+      a.href = url; a.download = 'meus-videos.json';
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 3000);
+      statusB('Se o download não começar, use “Copiar texto”. Coloque o meus-videos.json na mesma pasta do index.html.');
+    } catch (e) { statusB('Não deu para baixar aqui. Use “Copiar texto”.'); }
+  });
+  $('#pCopiar').addEventListener('click', async () => {
+    const t = textoBackup();
+    $('#pBackup').value = t;
+    try { await navigator.clipboard.writeText(t); statusB('Copiado!'); }
+    catch (e) { $('#pBackup').select(); statusB('Texto selecionado: copie segurando o dedo (ou Ctrl+C).'); }
+  });
+  $('#pImportar').addEventListener('click', () => {
+    let j;
+    try { j = JSON.parse($('#pBackup').value); } catch (e) { statusB('Não entendi esse texto. Cole o backup inteiro, do { até o }.'); return; }
+    const novo = limparExtras(j);
+    Object.keys(novo.adicionados).forEach((tv) => {
+      extras.adicionados[tv] = extras.adicionados[tv] || {};
+      Object.keys(novo.adicionados[tv]).forEach((num) => {
+        const lista = extras.adicionados[tv][num] = extras.adicionados[tv][num] || [];
+        novo.adicionados[tv][num].forEach((v) => { if (!lista.some((x) => x.id === v.id)) lista.push(v); });
+      });
+    });
+    extras.escondidos = [...new Set([...extras.escondidos, ...novo.escondidos])];
+    Object.assign(duracoes, novo.duracoes); MEM.gravar('duracoes', duracoes);
+    salvarExtras();
+    statusB('Backup importado!');
+  });
+
+  /* ---------- aviso rápido ---------- */
+  let avisoT = null;
+  function aviso(txt) {
+    const a = $('#aviso');
+    a.textContent = txt; a.classList.add('mostra');
+    clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('mostra'), 3200);
+  }
+
+  /* ---------- botões e teclado ---------- */
+  const ACOES = {
+    liga: () => (ligada ? desligar() : ligar()),
+    'canal+': () => mudarCanal(1),
+    'canal-': () => mudarCanal(-1),
+    'vol+': () => mudarVolume(5),
+    'vol-': () => mudarVolume(-5),
+    mudo: alternarMudo,
+    info: () => (ligada ? mostrarInfo(6000) : aviso('Ligue a TV primeiro')),
+    filtro: alternarFiltro,
+    tela: telaCheia,
+    guia: abrirGuia,
+    modos: abrirModos,
+    sleep: alternarSleep,
+    trocartv: () => { const ids = CFG.tvs.map((t) => t.id); trocarTV(ids[(ids.indexOf(era) + 1) % ids.length], ligada); },
+    painel: abrirPainel,
+    celular: () => abrirCelular(),
+    ajuda: () => $('#dlgAjuda').showModal()
+  };
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-acao]');
+    if (b && ACOES[b.dataset.acao]) { som.destravar(); som.clique(); ACOES[b.dataset.acao](); return; }
+    const dg = e.target.closest('[data-digito]');
+    if (dg) { som.destravar(); som.clique(); if (ligada) digitar(dg.dataset.digito); else aviso('Ligue a TV primeiro'); return; }
+    const t = e.target.closest('#seletor [data-tv]');
+    if (t) { som.destravar(); trocarTV(t.dataset.tv, ligada); }
+  });
+  $('#seletor').addEventListener('keydown', (e) => {
+    if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+    const ids = CFG.tvs.map((t) => t.id);
+    const prox = ids[(ids.indexOf(era) + (e.key === 'ArrowRight' ? 1 : ids.length - 1)) % ids.length];
+    trocarTV(prox, ligada);
+    const b = $('#seletor [data-tv="' + prox + '"]'); if (b) b.focus();
+    e.preventDefault();
+  });
+  // teclas coloridas e "voltar" dos controles de Smart TV
+  const TECLAS_COR = { ColorF0Red: 'trocartv', ColorF1Green: 'modos', ColorF2Yellow: 'guia', ColorF3Blue: 'celular', 403: 'trocartv', 404: 'modos', 405: 'guia', 406: 'celular' };
+  const eVoltar = (e) => ['BrowserBack', 'GoBack', 'Backspace'].includes(e.key) || [10009, 461].includes(e.keyCode);
+  document.addEventListener('keydown', (e) => {
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    const dlg = document.querySelector('dialog[open]');
+    if (dlg) {
+      if (e.target.closest && e.target.closest('input, textarea, select')) return;
+      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { moverFoco(dlg, e.key === 'ArrowDown' ? 1 : -1); e.preventDefault(); }
+      else if (eVoltar(e)) { dlg.close(); e.preventDefault(); }
+      return;
+    }
+    const cor = TECLAS_COR[e.key] || TECLAS_COR[e.keyCode];
+    if (cor) { if (cor === 'celular' && MODO_TV) mostrarParTV(true); else ACOES[cor](); e.preventDefault(); return; }
+    const alvo = e.target.closest ? e.target : document.body;
+    if (alvo.closest('input, textarea, select')) return;
+    if (alvo.closest('button, a') && (e.key === 'Enter' || e.key === ' ')) return; // o botão já age sozinho
+    if (alvo.closest('#seletor') && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) return;
+    const k = e.key;
+    let feito = true;
+    if (k === 'Enter') {
+      if (!MODO_TV) ACOES.liga();
+      else if (el.tela && el.tela.classList.contains('precisa-toque')) el.toque.click();
+      else if (!ligada) ligar();
+      else mostrarInfo(6000);
+    }
+    else if (k === 'ArrowUp') mudarCanal(1);
+    else if (k === 'ArrowDown') mudarCanal(-1);
+    else if (k === 'ArrowRight') mudarVolume(5);
+    else if (k === 'ArrowLeft') mudarVolume(-5);
+    else if (/^[0-9]$/.test(k)) digitar(k);
+    else if (/^[tT]$/.test(k)) { const ids = CFG.tvs.map((t) => t.id); trocarTV(ids[(ids.indexOf(era) + 1) % ids.length], ligada); }
+    else if (/^[gG]$/.test(k)) abrirGuia();
+    else if (/^[oO]$/.test(k)) abrirModos();
+    else if (/^[sS]$/.test(k)) alternarSleep();
+    else if (/^[iI]$/.test(k)) ACOES.info();
+    else if (/^[mM]$/.test(k)) alternarMudo();
+    else if (/^[fF]$/.test(k)) alternarFiltro();
+    else if (/^[cC]$/.test(k)) telaCheia();
+    else if (/^[vV]$/.test(k)) abrirPainel();
+    else feito = false;
+    if (feito) { som.destravar(); e.preventDefault(); }
+  });
+  window.addEventListener('hashchange', () => {
+    const id = location.hash.slice(1);
+    if (CFG.tvs.some((t) => t.id === id) && id !== era) trocarTV(id, ligada);
+  });
+  document.addEventListener('keyup', (e) => { if (e.key === 'Escape') sairCinema(); });
+
+  /* ---------- celular como controle ---------- */
+  let sala = null, abrindoSala = null, celularConectado = false, estadoT = null, qrPromessa = null;
+  const baseSite = () => location.href.replace(/[?#].*$/, '').replace(/[^/]*$/, '');
+  const semProtocolo = (u) => u.replace(/^https?:\/\//, '');
+  const precisaSala = () => MODO_TV || celularConectado || $('#dlgCelular').open;
+  function statusPar(t) { ['#celStatus', '#tvStatus'].forEach((q) => { $(q).textContent = t; }); }
+
+  function abrirSala() {
+    if (sala) return Promise.resolve(sala);
+    if (abrindoSala) return abrindoSala;
+    if (!window.Conexao || location.protocol === 'file:') { statusPar('Abra o site por um endereço http para usar o celular.'); return Promise.resolve(null); }
+    statusPar('Conectando…');
+    abrindoSala = Conexao.abrirTV({
+      anterior: MEM.ler('sala', {}),
+      aoComando: comandoRemoto,
+      aoCair: () => { sala = null; statusPar('A conexão caiu. Tentando de novo…'); setTimeout(() => { if (precisaSala()) abrirSala(); }, 4000); }
+    }).then((s) => {
+      sala = s;
+      MEM.gravar('sala', { codigo: s.codigo, id: s.id, servidor: s.servidor });
+      mostrarCodigo(); publicarEstado();
+      return s;
+    }).catch(() => {
+      statusPar('Não deu para conectar ao servidor do controle. Confira a internet.');
+      setTimeout(() => { if (!sala && precisaSala()) abrirSala(); }, 15000);
+      return null;
+    }).finally(() => { abrindoSala = null; });
+    return abrindoSala;
+  }
+  window.addEventListener('pagehide', () => { if (sala) sala.fechar(); });
+
+  function carregarQR() {
+    if (window.qrcode) return Promise.resolve();
+    if (!qrPromessa) qrPromessa = new Promise((ok, falha) => {
+      const sc = document.createElement('script'); sc.src = 'libs/qrcode.js';
+      sc.onload = ok; sc.onerror = () => { qrPromessa = null; falha(new Error('qr')); };
+      document.head.appendChild(sc);
+    });
+    return qrPromessa;
+  }
+  async function mostrarCodigo() {
+    if (!sala) return;
+    const link = sala.link(baseSite());
+    ['#celCodigo', '#tvCodigo'].forEach((q) => { $(q).textContent = sala.codigo; });
+    ['#celEnd', '#tvEnd'].forEach((q) => { $(q).textContent = semProtocolo(baseSite()) + 'controle.html'; });
+    $('#celLink').href = link;
+    $('#celTv').textContent = semProtocolo(baseSite()) + 'tv';
+    statusPar(celularConectado ? 'Celular conectado ✓' : 'Pronto! Esperando o celular…');
+    try {
+      await carregarQR();
+      const q = qrcode(0, 'M'); q.addData(link); q.make();
+      const svg = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true, alt: 'QR code do controle', title: '' });
+      ['#celQr', '#tvQr'].forEach((x) => { $(x).innerHTML = svg; });
+    } catch (e) { /* sem QR: o código de 4 números continua valendo */ }
+  }
+  function abrirCelular() {
+    $('#dlgCelular').showModal();
+    if (sala) mostrarCodigo(); else abrirSala();
+  }
+  function mostrarParTV(grande) {
+    if (!MODO_TV) return;
+    const p = $('#parTV');
+    p.hidden = false;
+    p.classList.toggle('mini', !grande);
+    $('#tvDica').innerHTML = ligada ? 'Tecla <b>azul</b> do controle da TV: mostrar este código' : 'Aperte <b>OK</b> no controle da TV para ligar';
+    clearTimeout(p._t);
+    if (!grande || ligada) p._t = setTimeout(() => { p.hidden = true; }, grande ? 20000 : 12000);
+    if (!sala) abrirSala();
+  }
+
+  // O que a TV está mostrando, para o celular exibir.
+  function publicarEstado() {
+    if (!sala || !est) return;
+    clearTimeout(estadoT);
+    estadoT = setTimeout(() => {
+      if (!sala) return;
+      const c = (atual && atual.origem) || canais[est.canal] || {};
+      const dlg = document.querySelector('dialog[open]');
+      sala.estado({
+        ligada, era, tv: tvCfg(era).rotulo, canal: c.num || '', nome: c.nome || '',
+        titulo: atual ? atual.video.t : '', modo: est.modo, modoNome: modoNome(est.modo),
+        volume: est.volume, mudo: !!est.mudo, sleep: sleepMin, menu: dlg ? dlg.id.replace('dlg', '').toLowerCase() : ''
+      });
+    }, 120);
+  }
+  document.querySelectorAll('dialog').forEach((d) => d.addEventListener('close', () => publicarEstado()));
+
+  function moverFoco(dlg, dir) {
+    const bs = [...dlg.querySelectorAll('button:not([disabled])')].filter((b) => b.offsetParent !== null && !b.classList.contains('x'));
+    if (!bs.length) return;
+    const i = bs.indexOf(document.activeElement);
+    const j = i < 0 ? 0 : (i + dir + bs.length) % bs.length;
+    bs[j].focus(); bs[j].scrollIntoView({ block: 'nearest' });
+    publicarEstado();
+  }
+
+  // Comandos que chegam do celular.
+  const REMOTOS = ['liga', 'canal+', 'canal-', 'vol+', 'vol-', 'mudo', 'info', 'filtro', 'guia', 'modos', 'sleep', 'trocartv'];
+  function comandoRemoto(c, g) {
+    if (!celularConectado) {
+      celularConectado = true;
+      aviso('Celular conectado como controle 📱');
+      statusPar('Celular conectado ✓');
+      if (MODO_TV && ligada) $('#parTV').hidden = true;
+    }
+    if (c === 'hello') { publicarEstado(); return; }
+    if ($('#dlgCelular').open) $('#dlgCelular').close();   // o celular já conectou: não precisa mais do QR
+    const dlg = document.querySelector('#dlgModos[open], #dlgGuia[open]');
+    if (dlg) {                                   // menu aberto na TV: o celular navega nele
+      if (c === 'canal+') moverFoco(dlg, -1);
+      else if (c === 'canal-') moverFoco(dlg, 1);
+      else if (c === 'ok' || c === 'info') { const a = document.activeElement; if (a && dlg.contains(a) && a.tagName === 'BUTTON') a.click(); }
+      else if (c === 'voltar' || c === 'modos' || c === 'guia') dlg.close();
+      else if (c === 'vol+' || c === 'vol-' || c === 'mudo') ACOES[c]();
+      publicarEstado();
+      return;
+    }
+    if (c === 'digito') { if (/^\d$/.test(g)) { if (ligada) digitar(g); else aviso('Ligue a TV primeiro'); } return; }
+    if (c === 'modo') { if (MODOS.some((m) => m.id === g)) escolherModo(g); return; }
+    if (c === 'ok') { if (!ligada) ligar(); else mostrarInfo(6000); return; }
+    if (REMOTOS.includes(c)) { ACOES[c](); publicarEstado(); }
+  }
+
+  /* ---------- começo ---------- */
+  $('#marca').textContent = CFG.nome;
+  $('#seletor').innerHTML = CFG.tvs.map((t) =>
+    `<button type="button" role="tab" data-tv="${escHtml(t.id)}" aria-selected="false">${escHtml(t.rotulo)}<small>${escHtml(t.anos)}</small></button>`
+  ).join('');
+  const doLink = location.hash.slice(1);
+  const inicial = CFG.tvs.some((t) => t.id === doLink) ? doLink : (CFG.tvs.some((t) => t.id === MEM.ler('era')) ? MEM.ler('era') : CFG.tvs[0].id);
+  trocarTV(inicial, false);
+  if (MODO_TV) {
+    document.body.classList.add('modo-tv');
+    mostrarParTV(true);
+    let parado = null;   // esconde a setinha do mouse quando ninguém mexe
+    document.addEventListener('pointermove', () => { document.body.classList.remove('sem-cursor'); clearTimeout(parado); parado = setTimeout(() => document.body.classList.add('sem-cursor'), 3000); });
+  }
+
+  // Vídeos extras publicados junto com o site (arquivo opcional meus-videos.json).
+  if (location.protocol !== 'file:') {
+    fetch('meus-videos.json', { cache: 'no-cache' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j) => { if (j) { doArquivo = limparExtras(j); recarregarCanais(); } })
+      .catch(() => {});
+  }
+}

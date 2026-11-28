@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Verificar vídeos · Minha TV</title>
+<meta name="robots" content="noindex">
+<style>
+  :root { color-scheme: dark; --acc: #ffb547; }
+  * { box-sizing: border-box; min-width: 0; }
+  body { margin: 0; padding: 20px max(4vw, 14px) 40px; background: #1d130e; color: #f4ede4; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+  h1 { margin: 0 0 6px; font-size: 26px; }
+  p { margin: 6px 0; color: #e0d4c6; max-width: 70ch; }
+  a { color: var(--acc); }
+  .barra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0; }
+  button { min-height: 44px; padding: 0 18px; border-radius: 12px; border: 1px solid #5a4130; background: #2a1c14; color: inherit; font: 700 15px inherit; font-family: inherit; cursor: pointer; }
+  button.forte { background: var(--acc); color: #241404; border-color: transparent; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--acc); outline-offset: 2px; }
+  .resumo { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0 16px; }
+  .chip { padding: 6px 12px; border-radius: 999px; background: #2a1c14; border: 1px solid #5a4130; font-weight: 700; font-size: 14px; }
+  .chip.ok { border-color: #3a7d44; } .chip.ruim { border-color: #c0392b; } .chip.talvez { border-color: #b8860b; }
+  .progresso { height: 8px; border-radius: 999px; background: #2a1c14; overflow: hidden; max-width: 520px; }
+  .progresso i { display: block; height: 100%; width: 0; background: var(--acc); transition: width .2s; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { padding: 8px 6px; border-bottom: 1px solid #3a2a20; text-align: left; vertical-align: top; }
+  th { color: #cdb9a4; font-weight: 600; }
+  td.st { white-space: nowrap; font-weight: 700; }
+  .s-ok { color: #6fd17f; } .s-ruim { color: #ff7b6b; } .s-talvez { color: #f0c05a; }
+  .scroll { overflow-x: auto; }
+  #player { position: absolute; left: -9999px; width: 320px; height: 180px; }
+  @media (max-width: 600px) { td:nth-child(2), th:nth-child(2) { display: none; } }
+</style>
+</head>
+<body>
+<h1>Verificar os vídeos da Minha TV</h1>
+<p>Esta página confere, um por um, se os vídeos ainda existem no YouTube e se o dono deixa passar fora do YouTube.
+  Entram os vídeos que vieram prontos, os do arquivo <b>meus-videos.json</b> e os que você adicionou neste navegador.</p>
+<p>Abra pelo mesmo endereço do site (não funciona na prévia do Claude, que bloqueia o YouTube). <a href="index.html">← Voltar para a TV</a></p>
+
+<div class="barra">
+  <button type="button" class="forte" id="btComecar">Verificar agora</button>
+  <button type="button" id="btCopiar" disabled>Copiar lista de problemas</button>
+  <span id="estado" role="status"></span>
+</div>
+<div class="progresso" aria-hidden="true"><i id="barra"></i></div>
+<div class="resumo" id="resumo"></div>
+<div class="scroll"><table>
+  <thead><tr><th>Situação</th><th>TV · canal</th><th>Título</th><th>Link</th></tr></thead>
+  <tbody id="lista"></tbody>
+</table></div>
+<div id="player"></div>
+
+<script src="catalogo.js"></script>
+<script>
+{
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const ID_OK = /^[A-Za-z0-9_-]{11}$/;
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ROTULOS = { ok: ['OK', 's-ok'], apagado: ['Apagado ou privado', 's-ruim'], bloqueado: ['Bloqueado fora do YouTube', 's-ruim'], incerto: ['Não deu para checar', 's-talvez'] };
+
+  function juntarVideos(arquivo) {
+    const mapa = new Map();
+    const pegar = (tvId, num, v, origem) => {
+      if (!v || !ID_OK.test(v.id) || mapa.has(v.id)) return;
+      const tv = window.MINHA_TV.tvs.find((t) => t.id === tvId);
+      const canal = tv && tv.canais.find((c) => c.num === num);
+      mapa.set(v.id, { id: v.id, t: v.t || '(sem título)', onde: (tv ? tv.rotulo : tvId) + ' · ' + num + (canal ? ' ' + canal.nome : ''), origem });
+    };
+    window.MINHA_TV.tvs.forEach((tv) => tv.canais.forEach((c) => c.videos.forEach((v) => pegar(tv.id, c.num, v, 'inicial'))));
+    const extras = [];
+    try { extras.push(JSON.parse(localStorage.getItem('minhatv:extras') || 'null')); } catch (e) {}
+    extras.push(arquivo);
+    extras.forEach((x) => {
+      const add = x && x.adicionados;
+      if (!add || typeof add !== 'object') return;
+      Object.keys(add).forEach((tv) => Object.keys(add[tv] || {}).forEach((num) => (Array.isArray(add[tv][num]) ? add[tv][num] : []).forEach((v) => pegar(tv, num, v, 'seu'))));
+    });
+    return [...mapa.values()];
+  }
+
+  // 1º jeito: oEmbed do YouTube (rápido)
+  async function porOEmbed(v) {
+    const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + v.id));
+    if (r.ok) return 'ok';
+    if (r.status === 401 || r.status === 403) return 'bloqueado';
+    if (r.status === 404 || r.status === 400) return 'apagado';
+    return 'incerto';
+  }
+
+  // 2º jeito (se o navegador não deixar usar o oEmbed): tenta tocar mudo num player escondido
+  let ytPronto = null, player = null;
+  function carregarYT() {
+    if (ytPronto) return ytPronto;
+    ytPronto = new Promise((ok, falha) => {
+      window.onYouTubeIframeAPIReady = () => ok();
+      const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = falha; document.head.appendChild(s);
+    });
+    return ytPronto;
+  }
+  let ouvintes = { estado() {}, erro() {} };
+  function porPlayer(v) {
+    return new Promise((resolve) => {
+      let acabou = false;
+      const t = setTimeout(() => fim('incerto'), 12000);
+      function fim(res) { if (acabou) return; acabou = true; clearTimeout(t); try { player.stopVideo(); } catch (x) {} resolve(res); }
+      ouvintes = {
+        estado: (e) => { if (e.data === 1 || e.data === 3) fim('ok'); },
+        erro: (e) => fim(e.data === 101 || e.data === 150 ? 'bloqueado' : 'apagado')
+      };
+      if (!player) {
+        player = new YT.Player('player', { host: 'https://www.youtube-nocookie.com', videoId: v.id,
+          playerVars: { autoplay: 1, mute: 1, controls: 0, playsinline: 1, origin: location.origin },
+          events: { onReady: (e) => { e.target.mute(); e.target.playVideo(); }, onStateChange: (e) => ouvintes.estado(e), onError: (e) => ouvintes.erro(e) } });
+      } else player.loadVideoById(v.id);
+    });
+  }
+  // o player escondido é um só: no plano B as verificações fazem fila
+  let trava = Promise.resolve();
+  const naFila = (fn) => { const r = trava.then(fn, fn); trava = r.catch(() => {}); return r; };
+
+  let problemas = [];
+  async function verificar() {
+    $('#btComecar').disabled = true; $('#btCopiar').disabled = true; $('#lista').innerHTML = ''; problemas = [];
+    if (location.protocol === 'file:') { $('#estado').textContent = 'Abra por um endereço http (veja o LEIA-ME).'; $('#btComecar').disabled = false; return; }
+    let arquivo = null;
+    try { const r = await fetch('meus-videos.json', { cache: 'no-cache' }); if (r.ok) arquivo = await r.json(); } catch (e) {}
+    const videos = juntarVideos(arquivo);
+    const conta = { ok: 0, apagado: 0, bloqueado: 0, incerto: 0 };
+    let feitos = 0, modoPlayer = false;
+    const mostrar = (v, st) => {
+      conta[st]++; feitos++;
+      $('#barra').style.width = (feitos / videos.length * 100) + '%';
+      $('#estado').textContent = `Verificando… ${feitos} de ${videos.length}`;
+      $('#resumo').innerHTML = Object.keys(conta).filter((k) => conta[k]).map((k) => `<span class="chip ${k === 'ok' ? 'ok' : k === 'incerto' ? 'talvez' : 'ruim'}">${ROTULOS[k][0]}: ${conta[k]}</span>`).join('');
+      if (st === 'ok') return;
+      problemas.push(`${ROTULOS[st][0]} — ${v.onde} — ${v.t} — https://www.youtube.com/watch?v=${v.id}`);
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td class="st ${ROTULOS[st][1]}">${ROTULOS[st][0]}</td><td>${esc(v.onde)}${v.origem === 'seu' ? ' (seu)' : ''}</td><td>${esc(v.t)}</td><td><a href="https://www.youtube.com/watch?v=${encodeURIComponent(v.id)}" target="_blank" rel="noopener">abrir</a></td>`;
+      $('#lista').appendChild(tr);
+    };
+    const fila = videos.slice();
+    const trabalhador = async () => {
+      while (fila.length) {
+        const v = fila.shift();
+        let st = 'incerto';
+        if (!modoPlayer) { try { st = await porOEmbed(v); } catch (e) { modoPlayer = true; } }
+        if (modoPlayer) { try { await carregarYT(); st = await naFila(() => porPlayer(v)); } catch (e) { st = 'incerto'; } }
+        mostrar(v, st);
+      }
+    };
+    await Promise.all([trabalhador(), trabalhador(), trabalhador(), trabalhador()]);
+    $('#estado').textContent = problemas.length ? `Pronto: ${problemas.length} vídeo(s) com problema. A TV pula esses sozinha, mas vale trocar.` : `Pronto: todos os ${videos.length} vídeos estão funcionando.`;
+    $('#btComecar').disabled = false; $('#btCopiar').disabled = !problemas.length;
+  }
+
+  $('#btComecar').addEventListener('click', verificar);
+  $('#btCopiar').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText(problemas.join('\n')); $('#estado').textContent = 'Lista copiada!'; }
+    catch (e) { $('#estado').textContent = 'Não deu para copiar aqui; selecione a tabela e copie.'; }
+  });
+}
+</script>
+</body>
+</html>

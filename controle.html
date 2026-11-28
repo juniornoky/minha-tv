@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Controle · Minha TV</title>
+<meta name="description" content="Use o celular como controle remoto da Minha TV.">
+<meta name="theme-color" content="#1d130e">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=Orbitron:wght@500;700&family=VT323&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilo.css">
+<style>
+  /* página do controle: o celular inteiro vira o controle remoto */
+  html, body { overscroll-behavior: none; }
+  .pag-controle {
+    align-items: center; gap: 10px; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+    padding: max(10px, env(safe-area-inset-top)) 12px max(12px, env(safe-area-inset-bottom));
+  }
+  .cr-topo { width: min(100%, 440px); display: flex; gap: 8px; }
+  .cr-bolha {
+    flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; gap: 10px;
+    padding: 8px 14px; border-radius: 16px; border: 2px solid var(--acc); cursor: pointer;
+    background: rgba(0, 0, 0, .45); color: #fff; font: 600 14px/1.3 var(--ui); text-align: center;
+    box-shadow: 0 0 14px color-mix(in srgb, var(--acc) 35%, transparent);
+  }
+  .cr-ponto { flex: none; width: 10px; height: 10px; border-radius: 50%; background: #c0392b; box-shadow: 0 0 8px #c0392b; }
+  .cr-ponto.on { background: #3ee05a; box-shadow: 0 0 8px #3ee05a; }
+  .cr-palco { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .pag-controle .controle { width: min(92vw, max(250px, calc((100dvh - 96px) / 2.78)), 400px); }
+  .pag-controle .ct-corpo { grid-template-areas: "topo" "cruz" "num" "cores" "marca"; gap: 6.4cqw; }
+  .ct-meio { cursor: pointer; font-size: 5cqw; font-weight: 900; letter-spacing: .04em; }
+  .ct-cores { grid-area: cores; display: grid; grid-template-columns: repeat(4, 1fr); gap: 3cqw; }
+  .ct-cor { min-width: 0; height: 13cqw; padding: 0 .6cqw; border-radius: 3.4cqw; flex-direction: column; gap: 1.2cqw; font-size: max(7.5px, 2.5cqw); font-weight: 800; letter-spacing: -.01em; line-height: 1.05; overflow: hidden; }
+  .ct-cor::before { content: ''; width: 60%; height: 2.4cqw; border-radius: 99px; background: var(--cor); box-shadow: 0 0 2cqw var(--cor); }
+  .ct-cor[data-modo=classico] { --cor: #e53935; } .ct-cor[data-modo=aovivo] { --cor: #2fb344; }
+  .ct-cor[data-modo=kids] { --cor: #f2c200; } .ct-cor[data-modo=musica] { --cor: #2f7fe0; }
+  .ct-cor[aria-pressed=true] { outline: .9cqw solid var(--cor); outline-offset: .6cqw; }
+  .dlg-codigo { width: min(380px, calc(100vw - 24px)); text-align: center; }
+  .dlg-codigo p { color: #e8dfd4; }
+  .cod-in {
+    display: block; width: 100%; max-width: 230px; margin: 6px auto 12px; padding: 10px 0; border-radius: 14px;
+    border: 2px solid var(--borda); background: #04121c; color: #ffe94d; outline: none; text-align: center;
+    font: 700 40px/1 ui-monospace, 'SF Mono', Menlo, monospace; letter-spacing: .45em; text-indent: .45em;
+  }
+  .cod-in:focus { border-color: var(--acc); }
+  .cod-erro { min-height: 1.4em; color: #ff7b7b !important; font-weight: 600; }
+  .dlg-codigo .bt-forte { width: 100%; max-width: 230px; }
+</style>
+</head>
+<body class="pag-controle" data-era="anos90">
+
+<header class="cr-topo">
+  <button type="button" class="cr-bolha" id="bolha"><span class="cr-ponto" id="ponto" aria-hidden="true"></span><span id="status" aria-live="polite">Carregando…</span></button>
+</header>
+
+<main class="cr-palco">
+  <section class="controle" id="controle" aria-label="Controle remoto">
+    <div class="ct-corpo">
+      <div class="ct-topo">
+        <span class="ct-led" aria-hidden="true"></span>
+        <button type="button" class="ct-bt ct-power" data-acao="liga" aria-label="Liga e desliga">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
+        </button>
+      </div>
+      <div class="ct-cruz-area">
+        <button type="button" class="ct-bt ct-menu" data-acao="modos" aria-label="MENU de modos"><span>MENU</span></button>
+        <button type="button" class="ct-bt ct-redondo ct-info" data-acao="info" aria-label="Info do programa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6"/><path d="M5.5 6.5a8.5 8.5 0 1 0 2-2.2"/></svg>
+        </button>
+        <div class="ct-cruz">
+          <button type="button" class="ct-c ct-cima" data-acao="canal+" data-repete="650" aria-label="CH+ próximo canal"><small>CH</small><b>+</b></button>
+          <button type="button" class="ct-c ct-esq" data-acao="vol-" data-repete="160" aria-label="VOL− diminuir volume">VOL−</button>
+          <button type="button" class="ct-c ct-meio" data-acao="ok" aria-label="OK">OK</button>
+          <button type="button" class="ct-c ct-dir" data-acao="vol+" data-repete="160" aria-label="+VOL aumentar volume">+VOL</button>
+          <button type="button" class="ct-c ct-baixo" data-acao="canal-" data-repete="650" aria-label="−CH canal anterior"><b>−</b><small>CH</small></button>
+        </div>
+        <button type="button" class="ct-bt ct-redondo ct-mudo" data-acao="mudo" aria-label="Mudo" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
+        </button>
+        <button type="button" class="ct-bt ct-redondo ct-sleep" data-acao="sleep" aria-label="S sleep: desligar sozinha" aria-pressed="false">S</button>
+      </div>
+      <div class="ct-numeros">
+        <button type="button" class="ct-bt ct-num" data-digito="1" aria-label="Número 1">1</button>
+        <button type="button" class="ct-bt ct-num" data-digito="2" aria-label="Número 2">2</button>
+        <button type="button" class="ct-bt ct-num" data-digito="3" aria-label="Número 3">3</button>
+        <button type="button" class="ct-bt ct-num" data-digito="4" aria-label="Número 4">4</button>
+        <button type="button" class="ct-bt ct-num" data-digito="5" aria-label="Número 5">5</button>
+        <button type="button" class="ct-bt ct-num" data-digito="6" aria-label="Número 6">6</button>
+        <button type="button" class="ct-bt ct-num" data-digito="7" aria-label="Número 7">7</button>
+        <button type="button" class="ct-bt ct-num" data-digito="8" aria-label="Número 8">8</button>
+        <button type="button" class="ct-bt ct-num" data-digito="9" aria-label="Número 9">9</button>
+        <button type="button" class="ct-bt ct-num ct-peq" data-acao="guia" aria-label="GUIA de programação">GUIA</button>
+        <button type="button" class="ct-bt ct-num" data-digito="0" aria-label="Número 0">0</button>
+        <button type="button" class="ct-bt ct-num ct-peq" data-acao="trocartv" aria-label="A/V trocar de TV (anos 90 e anos 2000)">A/V</button>
+      </div>
+      <div class="ct-cores" role="group" aria-label="Modos">
+        <button type="button" class="ct-bt ct-cor" data-modo="classico" aria-pressed="false">CLÁSSICO</button>
+        <button type="button" class="ct-bt ct-cor" data-modo="aovivo" aria-pressed="false">AO VIVO</button>
+        <button type="button" class="ct-bt ct-cor" data-modo="kids" aria-pressed="false">KIDS</button>
+        <button type="button" class="ct-bt ct-cor" data-modo="musica" aria-pressed="false">MÚSICA</button>
+      </div>
+      <div class="ct-marca" aria-hidden="true"><b>MINHA TV</b><span>CONTROLE UNIVERSAL</span></div>
+    </div>
+  </section>
+</main>
+
+<dialog id="dlgCodigo" class="dlg dlg-codigo" aria-labelledby="codTitulo">
+  <form method="dialog" class="dlg-topo">
+    <h2 id="codTitulo">Conectar na TV</h2>
+    <button type="submit" class="x" aria-label="Fechar">✕</button>
+  </form>
+  <p id="codMsg">Na TV, abra o site com <b>/tv</b> no final (ou toque em <b>Celular</b> na barra de baixo). Digite o código de 4 números que aparece lá:</p>
+  <input class="cod-in" id="codigo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="····" aria-label="Código da TV">
+  <button type="button" class="bt bt-forte" id="btConectar">Conectar</button>
+  <p class="cod-erro" id="codErro" role="status"></p>
+</dialog>
+
+<div class="aviso" id="aviso" role="status" aria-live="polite"></div>
+
+<script src="conexao.js"></script>
+<script>
+{
+  'use strict';
+  const $ = (s) => document.querySelector(s);
+  const MEM = {
+    ler(k) { try { const v = JSON.parse(localStorage.getItem('minhatv:' + k) || 'null'); return v && typeof v === 'object' ? v : null; } catch (e) { return null; } },
+    gravar(k, v) { try { localStorage.setItem('minhatv:' + k, JSON.stringify(v)); } catch (e) {} },
+    apagar(k) { try { localStorage.removeItem('minhatv:' + k); } catch (e) {} }
+  };
+  let ctrl = null, estado = null, conectando = false, ultimoSinal = 0, vigia = null, acesa = null, voltas = 0;
+
+  function status(t, ligado) { $('#status').textContent = t; $('#ponto').classList.toggle('on', !!ligado); }
+  let avisoT = null;
+  function aviso(t) { const a = $('#aviso'); a.textContent = t; a.classList.add('mostra'); clearTimeout(avisoT); avisoT = setTimeout(() => a.classList.remove('mostra'), 2600); }
+  // só vibra depois do primeiro toque (antes disso o navegador bloqueia e reclama)
+  const vibrar = (ms) => { try { if (navigator.vibrate && (!navigator.userActivation || navigator.userActivation.hasBeenActive)) navigator.vibrate(ms); } catch (e) {} };
+  const led = $('.ct-led');
+  const piscar = () => { led.classList.add('pisca'); clearTimeout(led._t); led._t = setTimeout(() => led.classList.remove('pisca'), 160); };
+
+  function mostrarEstado() {
+    if (!ctrl) return;
+    const e = estado;
+    if (!e) { status('Conectado · esperando a TV…', true); return; }
+    document.body.dataset.era = e.era === 'anos2000' ? 'anos2000' : 'anos90';
+    $('.ct-mudo').setAttribute('aria-pressed', e.mudo ? 'true' : 'false');
+    $('.ct-sleep').setAttribute('aria-pressed', e.sleep ? 'true' : 'false');
+    document.querySelectorAll('.ct-cor').forEach((b) => b.setAttribute('aria-pressed', b.dataset.modo === e.modo ? 'true' : 'false'));
+    const tv = String(e.tv || 'TV');
+    if (e.menu === 'modos' || e.menu === 'guia') { status(`${e.menu === 'modos' ? 'Menu' : 'Guia'} aberto na TV · CH ▲▼ escolhe · OK confirma`, true); return; }
+    if (e.menu) { status('Janela aberta na TV · aperte MENU ou GUIA para fechar', true); return; }
+    if (!e.ligada) { status(`${tv} · TV desligada — aperte ⏻ para ligar`, true); return; }
+    const onde = e.modo === 'kids' || e.modo === 'musica' ? `modo ${e.modoNome}` : `Canal ${e.canal} · ${e.nome}`;
+    status(`${tv} · ${onde}${e.titulo ? ' — ' + e.titulo : ''}`, true);
+  }
+
+  function abrirCodigo(msg) {
+    const d = $('#dlgCodigo');
+    $('#codErro').textContent = msg || '';
+    if (!d.open) d.showModal();
+    setTimeout(() => { try { $('#codigo').focus(); } catch (e) {} }, 200);
+  }
+
+  // A TV saiu do ar (fechou ou foi recarregada): tenta voltar sozinho algumas vezes antes de pedir o código.
+  function tvSumiu() {
+    const salvo = ctrl ? { codigo: ctrl.codigo, servidor: ctrl.servidor } : MEM.ler('tv');
+    if (ctrl) { ctrl.sair(); ctrl = null; }
+    estado = null;
+    if (salvo && voltas < 4) {
+      voltas++;
+      status('A TV saiu do ar · procurando de novo…', false);
+      setTimeout(() => { if (!ctrl) conectar(salvo.codigo, salvo.servidor, 'volta'); }, 3000);
+      return;
+    }
+    voltas = 0;
+    status('A TV foi fechada · toque aqui para conectar de novo', false);
+    abrirCodigo('A TV foi fechada ou desligada. Abra a TV de novo e digite o código que aparecer:');
+  }
+
+  // modo: 'manual' (digitou), 'auto' (última TV usada) ou 'volta' (a TV saiu do ar)
+  async function conectar(codigo, servidor, modo) {
+    if (conectando) return;
+    conectando = true;
+    $('#btConectar').disabled = true;
+    status('Conectando na TV ' + codigo + '…', false);
+    try {
+      if (ctrl) { ctrl.sair(); ctrl = null; }
+      ctrl = await Conexao.entrar(codigo, {
+        servidor,
+        aoEstado: (e) => { ultimoSinal = Date.now(); if (e === null) return; estado = e; mostrarEstado(); },
+        aoSumir: tvSumiu,
+        aoCair: () => {
+          ctrl = null; status('Sem conexão · tentando de novo…', false);
+          setTimeout(() => { const s = MEM.ler('tv'); if (s && !ctrl) conectar(s.codigo, s.servidor, 'volta'); }, 3000);
+        }
+      });
+      ultimoSinal = Date.now(); voltas = 0;
+      MEM.gravar('tv', { codigo, servidor: ctrl.servidor, t: Date.now() });
+      if ($('#dlgCodigo').open) $('#dlgCodigo').close();
+      $('#codigo').value = '';
+      aviso('Conectado à TV ' + codigo + '!'); vibrar(30);
+      manterAcesa(); vigiar();
+      mostrarEstado();
+    } catch (e) {
+      ctrl = null;
+      if (modo === 'volta' && voltas < 4) { conectando = false; $('#btConectar').disabled = false; tvSumiu(); return; }
+      voltas = 0;
+      status('Toque aqui para conectar na TV', false);
+      const msg = e.tipo === 'codigo'
+        ? (modo === 'manual' ? 'Código não encontrado. Confira o número na TV.' : 'A TV que estava conectada não está respondendo. Se ela mostra outro código, digite aqui:')
+        : 'Sem conexão. Confira a internet do celular.';
+      if (e.tipo === 'codigo') MEM.apagar('tv');
+      abrirCodigo(msg);
+    } finally {
+      conectando = false;
+      $('#btConectar').disabled = false;
+    }
+  }
+
+  // de tempos em tempos pergunta "você está aí?" para a TV
+  function vigiar() {
+    clearInterval(vigia);
+    vigia = setInterval(() => {
+      if (!ctrl || document.visibilityState !== 'visible') return;
+      ctrl.enviar('hello');
+      if (Date.now() - ultimoSinal > 45000) status('A TV não responde · toque aqui para trocar o código', false);
+    }, 15000);
+  }
+  async function manterAcesa() {
+    try { if ('wakeLock' in navigator && !acesa) { acesa = await navigator.wakeLock.request('screen'); acesa.addEventListener('release', () => { acesa = null; }); } } catch (e) {}
+  }
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && ctrl) { manterAcesa(); ctrl.enviar('hello'); } });
+
+  function enviar(b) {
+    if (!ctrl) { abrirCodigo(); return; }
+    if (b.dataset.digito) ctrl.enviar('digito', b.dataset.digito);
+    else if (b.dataset.modo) ctrl.enviar('modo', b.dataset.modo);
+    else if (b.dataset.acao) ctrl.enviar(b.dataset.acao);
+  }
+  // segurar CH/VOL repete, como num controle de verdade
+  let repete = null, atraso = null, repetiu = false;
+  const parar = () => { clearTimeout(atraso); clearInterval(repete); atraso = repete = null; };
+  $('#controle').addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button[data-repete]'); if (!b) return;
+    parar(); repetiu = false;
+    atraso = setTimeout(() => { repete = setInterval(() => { if (ctrl) { repetiu = true; piscar(); vibrar(8); enviar(b); } }, Number(b.dataset.repete)); }, 500);
+  });
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach((ev) => $('#controle').addEventListener(ev, parar));
+  $('#controle').addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (repetiu) { repetiu = false; return; }   // já repetiu enquanto segurava
+    piscar(); vibrar(12); enviar(b);
+  });
+
+  $('#bolha').addEventListener('click', () => abrirCodigo());
+  const codigo = $('#codigo');
+  const tentar = () => {
+    const c = codigo.value.replace(/\D/g, '');
+    if (c.length !== 4) { $('#codErro').textContent = 'Digite os 4 números que aparecem na TV.'; return; }
+    $('#codErro').textContent = '';
+    conectar(c, 0, 'manual');
+  };
+  codigo.addEventListener('input', () => { codigo.value = codigo.value.replace(/\D/g, '').slice(0, 4); $('#codErro').textContent = ''; if (codigo.value.length === 4) tentar(); });
+  codigo.addEventListener('keydown', (e) => { if (e.key === 'Enter') tentar(); });
+  $('#btConectar').addEventListener('click', tentar);
+
+  // começo: link do QR (?c=1234&s=1), última TV usada ou pede o código
+  const q = new URLSearchParams(location.search);
+  const doQR = q.get('c'), servQR = Number(q.get('s')) || 0;
+  if (doQR) { try { history.replaceState(null, '', location.pathname); } catch (e) {} }
+  if (location.protocol === 'file:') { status('Abra pelo endereço do site (http), não pelo arquivo', false); }
+  else if (doQR && /^\d{4}$/.test(doQR)) conectar(doQR, servQR, 'manual');
+  else {
+    const salvo = MEM.ler('tv');
+    if (salvo && /^\d{4}$/.test(salvo.codigo) && Date.now() - salvo.t < 12 * 3600e3) conectar(salvo.codigo, salvo.servidor | 0, 'auto');
+    else { status('Toque aqui para conectar na TV', false); abrirCodigo(); }
+  }
+}
+</script>
+</body>
+</html>
