@@ -153,7 +153,7 @@
     if (e.menu) { status('Janela aberta na TV · aperte MENU ou GUIA para fechar', true); return; }
     if (!e.ligada) { status(`${tv} · TV desligada — aperte ⏻ para ligar`, true); return; }
     const onde = e.modo === 'kids' || e.modo === 'musica' ? `modo ${e.modoNome}` : `${e.cabo ? 'Cabo' : 'Canal'} ${e.canal} · ${e.nome}`;
-    status(`${tv} · ${onde}${e.titulo ? ' — ' + e.titulo : ''}`, true);
+    status(`${tv} · ${onde}${e.titulo ? ' — ' + e.titulo : ''}${e.semSom ? ' · 🔇 sem som: toque na TV' : ''}`, true);
   }
 
   function abrirCodigo(msg) {

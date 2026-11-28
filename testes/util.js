@@ -20,6 +20,8 @@ function servidor(porta, extras = {}) {
 // YouTube falso. window.__ytConfig (antes da página carregar) muda o comportamento:
 //   atrasoPronto: ms até o player ficar pronto · nuncaToca: fica parado (como autoplay bloqueado)
 //   erroSempre: todo vídeo dá erro · duracao: segundos
+//   bloqueiaSom: como no iPhone, só começa sozinho SEM som; o som volta com unMute() dentro de um toque,
+//                e daí em diante o player toca com som sozinho
 const YT_FALSO = `
 window.__yt = { created: 0, destroyed: 0, loads: [], plays: 0 };
 window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
@@ -27,17 +29,24 @@ window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
     const cfg = window.__ytConfig || {};
     const f = document.createElement('iframe'); f.className = 'fake';
     f.style.background = 'linear-gradient(135deg,#2a6,#c63)';
-    el.replaceWith(f); __yt.created++; const self = this; this._s = -1; let vivo = true;
+    el.replaceWith(f); __yt.created++; const self = this; this._s = -1; let vivo = true; let liberado = false;
+    const tocar = () => { self._s = 1; opts.events.onStateChange({ data: 1 }); };
     this.loadVideoById = (o) => { if (!vivo) throw new Error('player destruído'); __yt.loads.push(o); self._vid = o.videoId; self._s = 3;
       setTimeout(() => { if (!vivo) return;
         if (cfg.erroSempre || window.__ytErroProximo) { window.__ytErroProximo = false; window.__ytErro = o.videoId; opts.events.onError({ data: 150 }); return; }
         if (cfg.nuncaToca) { self._s = -1; return; }
-        self._s = 1; opts.events.onStateChange({ data: 1 }); }, 120); };
+        if (cfg.bloqueiaSom && !__yt.muted && !liberado) { self._s = -1; return; }
+        tocar(); }, 120); };
     this.getPlayerState = () => self._s; this.getDuration = () => cfg.duracao || 240;
     this.getVideoData = () => ({ title: 'Título real ' + self._vid });
-    this.setVolume = (v) => { __yt.vol = v; }; this.mute = () => { __yt.muted = true; }; this.unMute = () => { __yt.muted = false; };
+    this.setVolume = (v) => { __yt.vol = v; }; this.mute = () => { __yt.muted = true; };
+    // como no iPhone: o som só é liberado se o pedido sair DURANTE o toque/tecla (não depois)
+    const noToque = () => { const ev = window.event; return !!(ev && ev.isTrusted && /^(click|keydown|keyup|touchend|pointerup|mouseup)$/.test(ev.type)); };
+    this.unMute = () => { __yt.muted = false; if (cfg.bloqueiaSom && noToque()) liberado = true; };
+    this.isMuted = () => !!__yt.muted;
     this.getIframe = () => f;
-    this.stopVideo = () => { self._s = 5; }; this.playVideo = () => { __yt.plays++; };
+    this.stopVideo = () => { self._s = 5; };
+    this.playVideo = () => { __yt.plays++; if (cfg.bloqueiaSom && !cfg.nuncaToca && self._vid && self._s !== 1 && (__yt.muted || liberado)) setTimeout(() => { if (vivo) tocar(); }, 60); };
     this.destroy = () => { vivo = false; __yt.destroyed++; f.remove(); };
     this._fim = () => { self._s = 0; opts.events.onStateChange({ data: 0 }); };
     window.__player = this;

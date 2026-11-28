@@ -1,5 +1,5 @@
-// Teste 11: confere no YouTube DE VERDADE se cada vídeo do catálogo existe e pode passar fora do YouTube.
-// Precisa de internet. Sem acesso ao YouTube, o teste é pulado (e avisa).  Uso: node testes/11-youtube-de-verdade.js
+// Teste 12: confere no YouTube DE VERDADE se cada vídeo do catálogo existe e pode passar fora do YouTube.
+// Precisa de internet. Sem acesso ao YouTube, o teste é pulado (e avisa).  Uso: node testes/12-youtube-de-verdade.js
 const fs = require('fs'), path = require('path'), vm = require('vm');
 const { placar, RAIZ } = require('./util');
 const { ok, secao, fim } = placar('YOUTUBE DE VERDADE');

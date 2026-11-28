@@ -11,7 +11,8 @@ const TESTES = [
   ['8-resistencia.js', 'Resistência (sessão longa, internet lenta, catálogo gigante)'],
   ['9-celular-e-tv.js', 'Celular como controle e modo TV'],
   ['10-tv-a-cabo.js', 'TV a cabo (conversor, faixas, guia, Kids, memória)'],
-  ['11-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
+  ['11-comecar-sozinho.js', 'Começar sozinho ao ligar e trocar de canal (com e sem som)'],
+  ['12-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
 ];
 // atrás de um proxy (HTTPS_PROXY), o fetch do Node só usa o proxy com esta variável
 const env = Object.assign({}, process.env, process.env.HTTPS_PROXY || process.env.https_proxy ? { NODE_USE_ENV_PROXY: '1' } : {});

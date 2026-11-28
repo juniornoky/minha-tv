@@ -56,6 +56,9 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
 - **Guia** com o que passa agora e depois em cada emissora.
 - **Meus vídeos:** cole links do YouTube e escolha a TV, a emissora, os dias, o horário (das __h até __h) e se é Kids, Música ou intervalo. Dá também para esconder vídeos que vieram prontos.
 - Se um vídeo sair do YouTube, a TV pula para o próximo sozinha.
+- **Começa sozinho:** ao ligar a TV e ao trocar de canal o vídeo começa sem precisar apertar play. Alguns navegadores
+  (principalmente iPhone/Safari) só deixam um vídeo começar **com som** depois de um toque; nesse caso ele começa **sem som**
+  e aparece **"🔇 Toque para ligar o som"**. Um toque em qualquer botão (ou no aviso) liga o som, e daí em diante tudo começa com som.
 
 ## Na Smart TV e com o celular de controle
 - **Modo TV:** no navegador da Smart TV (ou num computador ligado na TV), abra o endereço do site com **/tv** no final
@@ -139,11 +142,12 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 11 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 12 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
-(usando um servidor de mensagens local no lugar do público), a TV a cabo (conversor, faixas, guia com abas, Kids, memória)
+(usando um servidor de mensagens local no lugar do público), a TV a cabo (conversor, faixas, guia com abas, Kids, memória),
+o vídeo começando sozinho (em navegador que deixa começar com som e em navegador que só deixa sem som, como o iPhone)
 e, por último, a conferência de **todos os vídeos no YouTube de verdade** (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
@@ -153,5 +157,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-Nos grupos 3 a 10 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 11 confere os vídeos reais;
+Nos grupos 3 a 11 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
 no navegador, o `verificar.html` faz a mesma conferência.

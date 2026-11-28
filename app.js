@@ -92,6 +92,7 @@
   let el = {};               // elementos da TV na tela
   let player = null, playerPronto = false, ligada = false;
   let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
+  let mudoAuto = false;      // o navegador não deixou começar COM som: o vídeo começa sem som até o próximo toque
   let atual = null;          // o que está passando
   let ultimoFim = null;      // proteção contra repetir um vídeo que acabou de terminar
   let timers = {};
@@ -216,6 +217,7 @@
         </div>
         <div class="desligada">${msgDesligada}</div>
         <button type="button" class="toque">▶ Toque para assistir</button>
+        <button type="button" class="som-off" hidden>🔇 ${MODO_TV ? 'Aperte OK para ligar o som' : 'Toque para ligar o som'}</button>
         <div class="vidro"></div>
         <button type="button" class="sair-cinema" data-acao="tela">Sair da tela cheia</button>
       </div>`;
@@ -271,7 +273,7 @@
       canal: $('.osd-canal', sec), info: $('.osd-info', sec), nome: $('.osd-nome', sec), titulo: $('.osd-titulo', sec),
       vol: $('.osd-vol', sec), vtxt: $('.osd-vtxt', sec), barra: $('.barra', sec), msg: $('.osd-msg', sec),
       toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec),
-      cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec)
+      cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec), somOff: $('.som-off', sec)
     };
     el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} });
     sec.classList.toggle('filtro', !!est.filtro);
@@ -279,6 +281,15 @@
     atualizarBotoes();
     atualizarConversor();
     setTimeout(() => sec.classList.remove('entrando'), 500);
+    timers.prepara = setTimeout(prepararPlayer, 600);
+  }
+
+  // Deixa o player do YouTube pronto antes do primeiro toque: assim o "play" sai junto com o toque
+  // no ⏻ (no iPhone, se o play chegar depois do toque, o navegador não deixa começar com som).
+  function prepararPlayer() {
+    if (player || semYT) return;
+    const g = geracao;
+    carregarYT().then(() => { if (g === geracao && !player && el.ponto && el.ponto.isConnected) criarPlayer(); }).catch(() => {});
   }
 
   /* ---------- trocar de TV ---------- */
@@ -333,7 +344,7 @@
   }
 
   /* ---------- ligar / desligar ---------- */
-  async function ligar() {
+  function ligar() {
     if (ligada || !el.tv) return;
     if (location.protocol === 'file:') {
       aviso('Abra o site por um endereço http (veja o LEIA-ME). O YouTube não toca em arquivo aberto direto.');
@@ -349,12 +360,17 @@
     mensagem('');
     chiar(true);
     mostrarCanal();
+    // player pronto: o vídeo é pedido agora, ainda dentro do toque (é isso que deixa começar sozinho)
+    if (player) { if (playerPronto) sintonizar(); return; }          // senão o onReady sintoniza
+    if (window.YT && window.YT.Player) { criarPlayer(); return; }
     const minhaGeracao = geracao;
-    let YTok = true;
-    try { await carregarYT(); } catch (e) { YTok = false; }
-    if (!ligada || minhaGeracao !== geracao) return; // desligou ou trocou de TV enquanto carregava
-    if (!YTok) { semYT = true; sintonizar(); return; }
-    if (!player) criarPlayer(); else sintonizar();
+    carregarYT().then(() => {
+      if (!ligada || minhaGeracao !== geracao) return;               // desligou ou trocou de TV enquanto carregava
+      if (!player) criarPlayer(); else if (playerPronto) sintonizar();
+    }, () => {
+      if (!ligada || minhaGeracao !== geracao) return;
+      semYT = true; sintonizar();
+    });
   }
 
   function desligar() {
@@ -370,7 +386,7 @@
     [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
     mensagem('');
     atual = null;
-    atualizarKnobs(); atualizarBotoes(); atualizarConversor();
+    atualizarKnobs(); atualizarBotoes(); atualizarConversor(); mostrarSemSom();
   }
 
   function criarPlayer() {
@@ -455,7 +471,9 @@
       return;
     }
     if (!playerPronto) return; // o onReady chama de novo
+    aplicarVolume();   // antes do vídeo: se o som estiver bloqueado, ele já começa mudo
     try { player.loadVideoById({ videoId: esc.video.id, startSeconds: Math.floor(inicio) }); } catch (e) {}
+    if (emToque()) { try { player.playVideo(); } catch (e) {} }   // o navegador repassa o toque ao YouTube
     nomearQuadro();
     aplicarVolume();
     mostrarInfo(4000);
@@ -463,16 +481,41 @@
     publicarEstado();
   }
 
-  // Se o navegador bloquear o play automático, aparece "Toque para assistir".
+  // Se o vídeo não começar sozinho: 1º tenta de novo SEM som (todo navegador deixa começar mudo)
+  // e mostra "Toque para ligar o som"; só se nem assim tocar aparece "Toque para assistir".
   function vigiarToque(tentativa) {
     clearTimeout(timers.toque);
     timers.toque = setTimeout(() => {
       if (!ligada || !player || !atual || atual.tocando) return;
       let s = -1;
       try { s = player.getPlayerState(); } catch (e) {}
+      if (s === 1) return;
       if (s === 3 && tentativa < 4) { vigiarToque(tentativa + 1); return; } // ainda carregando
-      if (s !== 1) el.tela.classList.add('precisa-toque');
-    }, 3500);
+      if (!atual.tentouMudo) {
+        atual.tentouMudo = true;
+        if (!mudoAuto && !est.mudo && est.volume > 0) mudoAuto = true;
+        try { player.mute(); player.playVideo(); } catch (e) {}
+        vigiarToque(1);
+        return;
+      }
+      el.tela.classList.add('precisa-toque');
+    }, 2500);
+  }
+  const emToque = () => !!(navigator.userActivation && navigator.userActivation.isActive);
+  // Chamado dentro de um toque ou tecla: é o momento em que o navegador deixa o som voltar.
+  function ligarSom() {
+    if (!mudoAuto) return;
+    mudoAuto = false;
+    mostrarSemSom();
+    if (player && playerPronto) {
+      aplicarVolume();
+      try { if (atual && !atual.tocando) player.playVideo(); } catch (e) {}
+    }
+  }
+  function mostrarSemSom() {
+    if (!el.somOff) return;
+    el.somOff.hidden = !(mudoAuto && ligada && !est.mudo && est.volume > 0 && atual && atual.tocando);
+    publicarEstado();
   }
 
   function aoMudarEstado(e) {
@@ -482,6 +525,7 @@
       if (atual) atual.tocando = true;
       el.tela.classList.remove('precisa-toque');
       chiar(false);
+      mostrarSemSom();
       aprender();
     } else if (e.data === S.ENDED) {
       aprender();
@@ -571,10 +615,10 @@
     est.mudo = false;
     aplicarVolume(); mostrarVolume(); salvarEstado(); atualizarBotoes(); atualizarKnobs();
   }
-  function alternarMudo() { est.mudo = !est.mudo; aplicarVolume(); mostrarVolume(); salvarEstado(); atualizarBotoes(); }
+  function alternarMudo() { est.mudo = !est.mudo; aplicarVolume(); mostrarVolume(); salvarEstado(); atualizarBotoes(); mostrarSemSom(); }
   function aplicarVolume() {
     if (!player || !playerPronto) return;
-    try { player.setVolume(est.volume); if (est.mudo || est.volume === 0) player.mute(); else player.unMute(); } catch (e) {}
+    try { player.setVolume(est.volume); if (est.mudo || est.volume === 0 || mudoAuto) player.mute(); else player.unMute(); } catch (e) {}
   }
   function alternarFiltro() {
     est.filtro = !est.filtro; el.tv.classList.toggle('filtro', est.filtro); salvarEstado(); atualizarBotoes();
@@ -1007,6 +1051,7 @@
     ajuda: () => $('#dlgAjuda').showModal()
   };
   document.addEventListener('click', (e) => {
+    if (mudoAuto) ligarSom();   // qualquer toque na página devolve o som
     const b = e.target.closest('[data-acao]');
     if (b && ACOES[b.dataset.acao]) { som.destravar(); som.clique(); ACOES[b.dataset.acao](); return; }
     const dg = e.target.closest('[data-digito]');
@@ -1027,6 +1072,7 @@
   const eVoltar = (e) => ['BrowserBack', 'GoBack', 'Backspace'].includes(e.key) || [10009, 461].includes(e.keyCode);
   document.addEventListener('keydown', (e) => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (mudoAuto && !e.repeat) ligarSom();   // qualquer tecla (OK do controle da TV) devolve o som
     const dlg = document.querySelector('dialog[open]');
     if (dlg) {
       if (e.target.closest && e.target.closest('input, textarea, select')) return;
@@ -1152,7 +1198,7 @@
       sala.estado({
         ligada, era, tv: tvCfg(era).rotulo, canal: c.num || '', nome: c.nome || '', cabo: !!c.cabo,
         titulo: atual ? atual.video.t : '', modo: est.modo, modoNome: modoNome(est.modo),
-        volume: est.volume, mudo: !!est.mudo, sleep: sleepMin, menu: dlg ? dlg.id.replace('dlg', '').toLowerCase() : ''
+        volume: est.volume, mudo: !!est.mudo, semSom: !!(el.somOff && !el.somOff.hidden), sleep: sleepMin, menu: dlg ? dlg.id.replace('dlg', '').toLowerCase() : ''
       });
     }, 120);
   }
