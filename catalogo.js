@@ -1,7 +1,8 @@
 /*
   CATÁLOGO DA MINHA TV
   --------------------
-  Duas TVs, 8 emissoras em cada uma (numeração da Grande São Paulo).
+  Duas TVs, cada uma com 20 canais: 8 emissoras de TV aberta (numeração da
+  Grande São Paulo) e 12 canais de TV a cabo (cabo: true, do 40 ao 80).
 
   Cada vídeo:
     id        = código do vídeo no YouTube (o que vem depois de "watch?v=")
@@ -170,6 +171,147 @@ window.MINHA_TV = {
           { id: '-uNBMs8htT4', t: 'Vinhetas do Disk MTV', intervalo: true },
           { id: 'vPD5SPzdHck', t: 'Vinhetas da MTV Brasil', intervalo: true },
           { id: 'D5rUTXfK8z4', t: 'Vinheta · MTV saindo do ar (1990)', intervalo: true }
+        ] },
+        /* ---------- TV A CABO (canais 40 a 80) ---------- */
+        { num: '40', nome: 'Telecine', cabo: true, videos: [
+          { id: 'ubmDIw7hbrs', t: 'Telecine 1 · Intervalo comercial (1998)', h: '20-02' },
+          { id: 'YKiiPc11U9E', t: 'Telecine 1 · Intervalo comercial (1997)', h: '14-20' },
+          { id: 'EPDPTYhWafM', t: 'Telecine · Intervalo comercial (julho de 1997)', h: '08-14' },
+          { id: 'Aww66v81wEE', t: 'Telecine · Intervalo comercial (1996)' },
+          { id: '48vaWP7piB4', t: 'Telecine · Intervalos de dezembro de 1993' },
+          { id: 'YjB9mm4O6xM', t: 'Telecine 1 · Chamada das estreias do ano 2000 (1999)', h: '18-23' },
+          { id: '25QoILAZXgU', t: 'Vinheta do canal Telecine (1995)', intervalo: true },
+          { id: 'mIPh8CVGUlQ', t: 'Vinheta do Telecine (1995)', intervalo: true },
+          { id: 'F58ou6cstM0', t: 'Telecine 1 · Separadores (1998)', intervalo: true },
+          { id: 'RmFPyfXyAo4', t: 'Chamada do canal Telecine na NET Sat (1995)', intervalo: true },
+          { id: 'B56vzNzTyY4', t: 'Telecine 1 · Intervalo (16/04/1999)', intervalo: true }
+        ] },
+        { num: '41', nome: 'HBO', cabo: true, videos: [
+          { id: '3EP6K7xOQRQ', t: 'HBO Brasil · Intervalo comercial (1996)', h: '20-02' },
+          { id: '6JPw90Dy8gc', t: 'HBO Brasil · Intervalo comercial (1998)' },
+          { id: 'Y8j-jcTxO54', t: 'HBO 2 · Intervalos (outubro de 1999)', h: '14-20' },
+          { id: '6x1M1I7as64', t: 'HBO · Chamadas e trailers do sinal liberado (1998)', h: '18-23' },
+          { id: 'UgkpgKvEYus', t: 'Vinhetas da HBO (1995)', intervalo: true },
+          { id: 'fMHNr3jeTa0', t: 'Vinhetas da HBO Brasil (1997)', intervalo: true },
+          { id: 'kgabLUgqyvY', t: 'Vinheta antiga da HBO Brasil', intervalo: true }
+        ] },
+        { num: '42', nome: 'Warner Channel', cabo: true, videos: [
+          { id: 'uvNlqnwpABY', t: 'Warner Channel · Intervalos (1997)' },
+          { id: 'qXncp8ornfQ', t: 'Vinhetas e chamadas da WBTV (1997)', h: '18-23' },
+          { id: 'io2x1ss3t44', t: 'WBTV · O Canal da Warner (1999)' },
+          { id: 'ViVpym2if64', t: 'Vinheta do Warner Channel (1997)', intervalo: true },
+          { id: 'bFXz4X1esDU', t: 'Vinheta do Warner Channel (1996)', intervalo: true },
+          { id: '3OKgxFDn6uQ', t: 'A seguir: A Noviça Voadora (WBTV, 1997)', intervalo: true }
+        ] },
+        { num: '43', nome: 'Sony', cabo: true, videos: [
+          { id: 'R3OTDKJZfDQ', t: 'Sony · Intervalo comercial (1999)', h: '20-02' },
+          { id: 'c5z7yGutwAM', t: 'Canal Sony · Intervalos (22/02/1999)' },
+          { id: 'tEULvwgWrQI', t: 'Sony Entertainment Television · Intervalo (1999)', h: '14-20' },
+          { id: 'JLf1rmx2K_c', t: 'Seinfeld · 1ª temporada com a dublagem da TV paga', h: '20-23' },
+          { id: 'dVKOK4cfRbA', t: 'Comerciais do canal Sony (1999) · parte 1', intervalo: true },
+          { id: '03g9uLwksSA', t: 'Comerciais do canal Sony (1999) · parte 5', intervalo: true }
+        ] },
+        { num: '50', nome: 'Cartoon Network', cabo: true, videos: [
+          { id: '0eWoutIRwJA', t: 'O Laboratório de Dexter · Abertura (VHS do Cartoon Network)', h: '06-12', kids: true },
+          { id: 'SVxxG-aWux8', t: 'Johnny Bravo · Abertura', h: '12-18', kids: true },
+          { id: 'sLgTIyVhSPg', t: 'A Vaca e o Frango · Abertura', h: '12-18', kids: true },
+          { id: 'iblmYSAlnfk', t: 'A Vaca e o Frango · “Proibido Fumar” (dublado)', h: '12-18', kids: true },
+          { id: 'v-XuirM3dr0', t: 'Cartoon Network em 1998 · Comerciais e chamadas (Tom e Jerry, Jetsons, Tintim)', h: '06-12' },
+          { id: '5xltOjZzHRc', t: 'Cartoon Network · Intervalos de dezembro de 1999', h: '18-22' },
+          { id: 'EGn2CPfLQi4', t: 'Cartoon Network · Intervalo de 1997 (raridade)' },
+          { id: 'Kw_Ekf4vJ18', t: 'Intervalo do Cartoon Network (14/12/1999)', intervalo: true },
+          { id: 's1nhFPGwU8o', t: 'Cartoon Network · Sinal brasileiro (1997)', intervalo: true },
+          { id: 'oSBbAb_bDGw', t: 'Intervalo da Seleção Nacional de Toons (1998)', intervalo: true },
+          { id: 'EVhb7ZfmGmA', t: 'Vinheta de intervalo da era Powerhouse (1999)', intervalo: true },
+          { id: 'FzLraGVtR7s', t: 'Chamada do Cartoon Cartoons (1999)', intervalo: true },
+          { id: 'UVVSNQcB3iI', t: 'Intervalo do Scooby-Doo no Cartoon Network (1998)', intervalo: true }
+        ] },
+        { num: '51', nome: 'Nickelodeon', cabo: true, videos: [
+          { id: 'aRzeXNKkzvI', t: 'Rugrats: Os Anjinhos · 30 minutos de episódios', h: '06-12', kids: true },
+          { id: 'vi1kJ6UBj5c', t: 'Hey Arnold! · Abertura', h: '12-18', kids: true },
+          { id: '4g1O-CbscJA', t: 'A Vida Moderna de Rocko · Abertura', h: '12-18', kids: true },
+          { id: 'YeL9qvhpC8I', t: 'Os Castores Pirados · Abertura (VHS da Nickelodeon)', h: '12-18', kids: true },
+          { id: 'DxtyNRvd3C0', t: 'Clarissa Sabe Tudo · Abertura', h: '18-21', kids: true },
+          { id: '6dRV6iuMkl4', t: 'Kenan e Kel · Abertura', h: '18-21', kids: true },
+          { id: 'IKlfsCpKZXQ', t: 'Nickelodeon Brasil nos anos 90 · Vinhetas e comerciais (Doug, Rugrats, Clube do Terror)' },
+          { id: 'NRh2qCNiQTg', t: 'Institucional da Nickelodeon Brasil (1996)', intervalo: true },
+          { id: 'GWvKJZb9zsQ', t: 'Intervalo da Nickelodeon (30/03/1999)', intervalo: true }
+        ] },
+        { num: '52', nome: 'Fox Kids', cabo: true, videos: [
+          { id: 'B5P07DWrRaM', t: 'X-Men: A Série Animada · Abertura', h: '06-12', kids: true },
+          { id: '5nZs4IBSUhY', t: 'Homem-Aranha: A Série Animada (1994) · Abertura', h: '12-18', kids: true },
+          { id: 'kdOGKKjDY60', t: 'Homem-Aranha · “A Chegada do Duende Verde” (episódio dublado)', h: '12-18', kids: true },
+          { id: 'PeGzBGsn7BQ', t: 'Mighty Morphin Power Rangers · Abertura em português', h: '17-20', kids: true },
+          { id: 'M1zFfISJAJ4', t: 'Fox Kids · Início da programação (fevereiro de 1999)', h: '06-08' },
+          { id: 'CkLgYncKEuY', t: 'Fox Kids · Coletânea de chamadas de 1998' },
+          { id: 'V_931yoWoc0', t: 'Intervalo dos clássicos do Fox Kids (1998)', intervalo: true },
+          { id: 'KMChr_IFXKc', t: 'Fox Kids · Intervalo (1999)', intervalo: true },
+          { id: 'Frq8uBW-STM', t: 'Vinheta do Fox Kids (1999)', intervalo: true },
+          { id: '0acb1ph8JGU', t: 'Chamada do The Tick no Fox Kids (1999)', intervalo: true }
+        ] },
+        { num: '53', nome: 'Discovery Kids', cabo: true, videos: [
+          { id: 'L7vmRtV-zp0', t: 'Discovery Kids · “A seguir”, promoção e vinhetas (1998–1999)', h: '06-14', kids: true },
+          { id: 'Har2722fMI0', t: 'Discovery Kids · Promoção, intervalo e vinhetas (1998–2000)', h: '14-20', kids: true },
+          { id: 'Em9IfsvIEic', t: 'Intervalo do Discovery Kids · Manimais e Espremedor de Cérebro (10/1998)', intervalo: true },
+          { id: 'JZ7mDDXjAL0', t: 'Intervalo do Discovery Kids · Geotrívia (10/1998)', intervalo: true },
+          { id: '9-065UWB2_8', t: 'Intervalo do Discovery Kids (10/1998)', intervalo: true },
+          { id: 'd5-MMWeGx44', t: 'Vinheta do Discovery Kids (1999)', intervalo: true },
+          { id: 'oQ6rjGhFCfo', t: 'Vinheta musical do Discovery Kids (1997)', intervalo: true },
+          { id: 'UOP5veMIxmE', t: 'Vinhetas do Discovery Kids (1997–2002)', intervalo: true }
+        ] },
+        { num: '60', nome: 'Multishow', cabo: true, videos: [
+          { id: 'sST4auInvXw', t: 'Multishow iniciando a programação (1993)', h: '05-08' },
+          { id: 'R--VZ2CQ9FU', t: 'Programação do Multishow em 1996' },
+          { id: '5QMUR5xVWEY', t: 'Vinheta e início do “Comédia” (Multishow, 1995)', h: '21-24' },
+          { id: '1td05SUSioA', t: 'TVZ (Multishow, 1998)', h: '17-20', musica: true },
+          { id: 'hbCjGobVzUI', t: 'Top TVZ · Videoclipes (16/10/1999)', dias: 'SAB|DOM', h: '12-18', musica: true },
+          { id: '3lV4YT4H_XM', t: 'Trecho do Multishow (dezembro de 1997)' },
+          { id: '_ha32UqM5GE', t: 'Intervalos do Multishow (março de 1998)' },
+          { id: 'uQDlIhO2qCE', t: 'Vinheta do Multishow (1995)', intervalo: true },
+          { id: 'nbwOBWOaoNs', t: 'Vinheta interprogramas do Multishow (1995 a 2002)', intervalo: true },
+          { id: 'g5HoYefHqwQ', t: 'Abertura do canal Multishow (1995)', intervalo: true },
+          { id: '75dKchF_MKU', t: 'Chamadas do Multiescolha e do Radical Livre (1997)', intervalo: true },
+          { id: 'oZmHaDGu5HA', t: 'Intervalo do Multishow (1998)', intervalo: true },
+          { id: 'SLX9z4kcnbw', t: 'Institucional do Multishow (1999)', intervalo: true }
+        ] },
+        { num: '70', nome: 'SporTV', cabo: true, videos: [
+          { id: '1sZ2PEyhJA4', t: 'Top Sport (o futuro SporTV) iniciando a programação (1993)', h: '05-08' },
+          { id: 'JPjn0cdQ4AY', t: 'SporTV na Copa do Mundo de 1998', h: '12-18' },
+          { id: '5JZ_7PKUPWI', t: 'SporTV News · Final da Copa do Mundo (1998)', h: '19-22' },
+          { id: 'uu0x7sJyqJ0', t: 'SporTV News · Programa completo (20/06/1998)', h: '19-22' },
+          { id: 'OdFxI_lpRKU', t: 'Pré-jogo de Brasil x Dinamarca (SporTV, 1998)', h: '14-17' },
+          { id: '1kWy2nAeC48', t: 'Convocação da Seleção para a Copa de 1998 (SporTV)', h: '10-14' },
+          { id: '_FL-_Z8PuHA', t: 'Chamada da Copa do Mundo da França (SporTV, 1998)', intervalo: true },
+          { id: '2pURt2x3dG0', t: 'Chamada de Brasil x França (SporTV, 1998)', intervalo: true },
+          { id: 'YDd6ukTTM-4', t: 'Chamada do Campeonato Carioca (SporTV, 1996)', intervalo: true },
+          { id: 'SGvqFnGwItw', t: 'Top Sport entrando no ar (1994)', intervalo: true }
+        ] },
+        { num: '71', nome: 'ESPN Brasil', cabo: true, videos: [
+          { id: 'tUo8oBlig7k', t: 'São Paulo 1x1 Corinthians · Campeonato Paulista (ESPN Brasil, 05/06/1997)', dias: 'QUA|QUI', h: '21-24' },
+          { id: '34sQczXHYpk', t: 'ESPN Brasil · A Copa do Mundo de 1998', h: '12-18' },
+          { id: 'smZCzYJLnaI', t: 'SportsCenter · Intervalos raros (ESPN, 10/07/1998)', h: '18-21' },
+          { id: '4tNA12iWXx4', t: 'Palmeiras x Atlético-MG · Intervalo do jogo (ESPN Brasil, 16/04/1996)', h: '21-24' },
+          { id: 'vGbT1aQT0UE', t: 'Campeonato Brasileiro · Intervalo do jogo (ESPN Brasil, 10/10/1999)', dias: 'DOM', h: '16-19' },
+          { id: 'QiGKWKve8LU', t: 'Vinheta do Campeonato Paulista na ESPN (1996)', intervalo: true },
+          { id: 'Uw5mIoEbLpo', t: 'ESPN Brasil · Intervalo (1997)', intervalo: true },
+          { id: 'rmbgC4c6pnI', t: 'Vinheta do Linha de Passe (ESPN Brasil, 1998)', intervalo: true },
+          { id: '_RGoj0BPypk', t: 'Vinheta da Copa Libertadores (ESPN Brasil, 1999)', intervalo: true },
+          { id: 'Y3qn4YUJk18', t: 'Intervalo da ESPN Brasil (23/04/1999)', intervalo: true },
+          { id: 'isFjwmlrS-c', t: 'Intervalo do Campeonato Paulista (ESPN Brasil, 08/04/1998)', intervalo: true }
+        ] },
+        { num: '80', nome: 'GloboNews', cabo: true, videos: [
+          { id: 'Yy6x9hTWB1M', t: 'Estreia da GloboNews (15/10/1996)', h: '06-10' },
+          { id: 'i45vXfVKnLI', t: 'Inauguração da GloboNews (1996)' },
+          { id: 'uvkUJYOG3og', t: 'Jornal das Dez · trecho (GloboNews, 09/05/1999)', h: '22-24' },
+          { id: '42e1XPiggxk', t: 'GloboNews · Cobertura da virada de 1999 para 2000', h: '23-02' },
+          { id: 'rwVuFW6rcBo', t: 'Primeira vinheta da GloboNews (1996)', intervalo: true },
+          { id: 'VFn0m7fhEZw', t: 'Chamadas de lançamento da GloboNews (1996)', intervalo: true },
+          { id: 'vdqc07r9rik', t: 'Chamada do Espaço Aberto (GloboNews, 07/03/1997)', intervalo: true },
+          { id: 'QiVVzzTLuz0', t: 'Vinheta de 1 ano da GloboNews (1997)', intervalo: true },
+          { id: 'c6n-RWqzr_o', t: 'Vinheta do Espaço Aberto (GloboNews, 1997)', intervalo: true },
+          { id: 'JBZfKHftVSM', t: 'Vinheta de tempo e temperatura (GloboNews, 1997)', intervalo: true },
+          { id: 'gqjOHIMAKqQ', t: 'Intervalo do Milênio e do Espaço Aberto (GloboNews, 12/12/1998)', intervalo: true },
+          { id: 'n-NHqcqHdKc', t: 'Vinheta do Em Cima da Hora (GloboNews, 1999)', intervalo: true }
         ] }
       ]
     },
@@ -306,6 +448,170 @@ window.MINHA_TV = {
           { id: 'G8VLd5gS8OI', t: 'Top Top MTV · Abertura e vinhetas (2005)', intervalo: true },
           { id: 'O3nau-Bs6ik', t: 'Vinheta da MTV · “Desligue a TV e vá ler um livro”', intervalo: true },
           { id: 'nL3Rmbu01yQ', t: 'Vinheta da MTV Brasil (2005)', intervalo: true }
+        ] },
+        /* ---------- TV A CABO (canais 40 a 80) ---------- */
+        { num: '40', nome: 'Telecine', cabo: true, videos: [
+          { id: '41kLZ5iRq_w', t: 'Telecine Premium · Intervalos (26/12/2002)', h: '20-02' },
+          { id: 'RiDtpVZQ0-Y', t: 'Telecine Classic · Intervalo (agosto de 2003)', h: '14-20' },
+          { id: 'dfuYhrDftR8', t: 'Telecine Premium · Intervalo (outubro de 2003)' },
+          { id: '50ebV-YzXbE', t: 'Telecine Premium · Intervalos (11/08/2001)', h: '08-14' },
+          { id: 'DMtJ3V0BmuI', t: 'Telecine Premium · Intervalos (12/05/2001)' },
+          { id: '_QVDime2MHA', t: 'Lançamentos do Telecine (2008)', h: '18-23' },
+          { id: 'ebnmtk0NMFs', t: 'Vinheta do Telecine (2006)', intervalo: true },
+          { id: 'XZIF22QgiRU', t: 'Vinheta da Sessão Kids do Telecine Pipoca (2006–2010)', intervalo: true },
+          { id: '4Xx4VDiuEYg', t: 'Vinheta “Hoje à noite” do Telecine Pipoca (2006–2010)', intervalo: true },
+          { id: 'SUBCDrem5Bc', t: 'Vinheta “Voltamos já” do Telecine Pipoca (2004–2006)', intervalo: true },
+          { id: 'sBIRm2NSOqA', t: 'Vinheta do Telecine HD (2008–2010)', intervalo: true }
+        ] },
+        { num: '41', nome: 'HBO', cabo: true, videos: [
+          { id: 'Q1-Q08GlYU4', t: 'HBO · “A seguir” e “Hoje à noite” (1999–2002)', h: '18-23' },
+          { id: '3TpKFcL1WE8', t: 'HBO · Intervalo comercial (2002)', h: '20-02' },
+          { id: 'mQ7ZeFFGt-A', t: 'A voz da HBO · Chamadas (2006)' },
+          { id: 'hXnPu_sr-vk', t: 'HBO Plus · Identidade visual (2001–2006)' },
+          { id: 'qEOTh9yb_SI', t: 'Chamada de Prova de Fogo (HBO Brasil, 2000)', intervalo: true },
+          { id: 'pCM-j3mLe0Q', t: 'Chamada de Joana d\'Arc (HBO Brasil, 2001)', intervalo: true },
+          { id: 'ZooYVhYrOt4', t: 'Chamada de 60 Segundos (HBO Brasil, 2002)', intervalo: true },
+          { id: 'b-hE4iyTibM', t: 'Chamada de Mar em Fúria (HBO Brasil, 2002)', intervalo: true },
+          { id: 'hGNPqVRdnWc', t: 'HBO Brasil · “Continue com” (2000–2005)', intervalo: true },
+          { id: 'K91rXFUhAEo', t: 'Chamada das Super Estreias da HBO (2007)', intervalo: true }
+        ] },
+        { num: '42', nome: 'Warner Channel', cabo: true, videos: [
+          { id: 'wdisbyBteGQ', t: 'Smallville no Warner Channel · Comerciais (parte 1)', h: '19-22' },
+          { id: 'GV2-u_ZJUok', t: 'Smallville no Warner Channel · Comerciais (parte 2)', h: '19-22' },
+          { id: 'MOlAPMugizs', t: 'Warner Channel · Intervalo (29/04/2006)' },
+          { id: 'tYdtjwUvyfc', t: 'Promo do Warner Channel (2005)', h: '12-18' },
+          { id: '_9a-7s-OUMQ', t: 'Warner Channel · Intervalo (2005)' },
+          { id: 'YeyvDLW1H8k', t: 'Vinheta “Melhor do que nunca” do Warner Channel (2002)', intervalo: true },
+          { id: 'D675N0NJx00', t: 'Chamada do intervalo de Friends (Warner Channel, 2001)', intervalo: true },
+          { id: 'O-VlCnu58L0', t: 'Friends · o “Ai... Meu... Deus...” da Janice (Warner Channel, 2001)', intervalo: true },
+          { id: 'kwBU1Yozds0', t: 'Chamadas de Smallville · 3ª temporada (Warner Channel, 2004)', intervalo: true },
+          { id: 'kT_kEwVXVr4', t: 'Chamada de Chuck (Warner Channel, 2007)', intervalo: true },
+          { id: 'e-9ItDnTigk', t: 'Vinhetas do Warner Channel (2006–2008)', intervalo: true }
+        ] },
+        { num: '43', nome: 'Fox', cabo: true, videos: [
+          { id: 'Ri14xB9zFkU', t: 'Canal Fox · Intervalo (05/10/2004)' },
+          { id: 'gEmzc8zXPbg', t: 'Canal Fox · Intervalo (2007)', h: '20-02' },
+          { id: 'bMUim1ZGvag', t: 'Intervalos da Fox Brasil (19/05/2008)', h: '14-20' },
+          { id: 'c9hgmueEnAg', t: 'Intervalos do canal Fox (2009)' },
+          { id: 'POaUTaE420A', t: 'Chamada da Semana Tecnológica com Os Simpsons (Fox, 2004)', intervalo: true },
+          { id: 'GnRwzRZEnEo', t: 'Chamada de Os Simpsons (canal Fox, 2009)', intervalo: true },
+          { id: 'O5PpxPNnEWg', t: 'Chamada “Vem aí” de Os Simpsons (Fox, janeiro de 2009)', intervalo: true },
+          { id: 'R0IoeEvWloI', t: 'Chamada de Os Simpsons (Fox, janeiro de 2009)', intervalo: true }
+        ] },
+        { num: '50', nome: 'Cartoon Network', cabo: true, videos: [
+          { id: 'rkrLS3gD2VM', t: 'As Meninas Superpoderosas · Abertura estendida', h: '06-12', kids: true },
+          { id: 'Y_lB6d00UiM', t: 'Ben 10 · Abertura (2005)', h: '12-18', kids: true },
+          { id: 'j5YQh7PdCpk', t: 'A Mansão Foster para Amigos Imaginários · Abertura (2004)', h: '12-18', kids: true },
+          { id: '7gsMYh2M24I', t: 'A Mansão Foster · 8 curtas dublados', h: '12-18', kids: true },
+          { id: 'k4_l4YzQJzI', t: 'Coragem, o Cão Covarde · Abertura', h: '18-22', kids: true },
+          { id: 'dk0i0tOZNOM', t: 'As Terríveis Aventuras de Billy e Mandy · Abertura', h: '18-22', kids: true },
+          { id: 'DedrW7eUrK8', t: 'As Terríveis Aventuras de Billy e Mandy · Curtas', kids: true },
+          { id: '8twGLv0gdys', t: 'Cartoon Network · Intervalo comercial (junho de 2004)', h: '06-12' },
+          { id: 'Bty6fY69aG4', t: 'Cartoon Network · Intervalo comercial (agosto de 2008)' },
+          { id: 'eXh6zwMauno', t: 'Intervalo do Cartoon Network (outubro de 2001)', intervalo: true },
+          { id: 'ptC0sC-Pq9U', t: 'Intervalo dos clássicos do Cartoon Network (2004)', intervalo: true },
+          { id: '7U-2j2dn4Gk', t: 'Intervalo comercial do Cartoon Network (2008)', intervalo: true },
+          { id: '7p6Y45lSoyY', t: 'Vinheta de Carnaval do Cartoon Network (2008)', intervalo: true },
+          { id: 'Z-3udfW_rZk', t: 'Bumpers da era Toonix (2010)', intervalo: true }
+        ] },
+        { num: '51', nome: 'Disney Channel', cabo: true, videos: [
+          { id: '5wFed2UPer4', t: 'Disney Channel · Intervalos de 2002', h: '06-12' },
+          { id: '88dk2hyIwCM', t: 'Kim Possible · Abertura', h: '12-18', kids: true },
+          { id: 'rDcXnrHyB_c', t: 'Phineas e Ferb · Abertura', h: '12-18', kids: true },
+          { id: 'Hu7KgU4-YQ0', t: 'Hannah Montana · Episódio 1 “Lilly, você quer saber um segredo?”', h: '18-21', kids: true },
+          { id: '76NBS_Z_oKc', t: 'Hannah Montana · Abertura da 3ª temporada', h: '18-21', kids: true },
+          { id: 'jMUcipK-fG8', t: 'Hannah Montana Forever · Início e abertura (2010)', kids: true },
+          { id: 'CkNocSpAug0', t: 'Intervalo do Hora do Recreio (Disney Channel, 24/12/2002)', intervalo: true },
+          { id: 'CLa8hJWpVW0', t: 'Intervalo de Timão e Pumba (Disney Channel, 24/12/2002)', intervalo: true },
+          { id: 'KVrLZDRapdo', t: 'Intervalo do Disney Channel (24/12/2002)', intervalo: true },
+          { id: 'LIrbdE8spt4', t: 'Vinheta “A seguir: Os Substitutos” (Disney Channel, 2007)', intervalo: true }
+        ] },
+        { num: '52', nome: 'Fox Kids · Jetix', cabo: true, videos: [
+          { id: 'AiVlM7J_6zw', t: 'Digimon · Abertura “Heróis Digitais”', h: '06-12', kids: true },
+          { id: 'jMUGG_w6xKk', t: 'Digimon 02 · Abertura no Fox Kids', h: '12-18', kids: true },
+          { id: 'cqRcsDjtg5s', t: 'Digimon Adventure · Abertura com “Butterfly” no Fox Kids', h: '12-18', kids: true },
+          { id: 'A8mB0fiskfI', t: 'Power Rangers S.P.D. · Abertura em português (2005)', h: '17-20', kids: true },
+          { id: 'bcmQUDqHT_g', t: 'Power Rangers S.P.D. · Jack e o novo Ranger Vermelho (dublado)', h: '17-20', kids: true },
+          { id: 'loVJ8kv-upM', t: 'Fox Kids · Intervalo dos clássicos (2001–2002)', h: '06-12' },
+          { id: 'itw81315qOs', t: 'Jetix · Intervalos (março de 2005)' },
+          { id: '6O-jgHCaQ7w', t: 'Jetix · Intervalos (maio e junho de 2009)' },
+          { id: 'wEQMDGBm55E', t: 'Fox Kids · Intervalo comercial (2002)', intervalo: true },
+          { id: 'rZpE6F4lYGQ', t: 'Fox Kids · Chamadas (2002)', intervalo: true },
+          { id: 'bj40zc1a3EY', t: 'Jetix · Tema de abertura', intervalo: true },
+          { id: 'NKvy03XO3Io', t: 'Vinheta do Jetix (2007)', intervalo: true },
+          { id: 'd7u86CFd3NM', t: 'Jetix · Bumpers do “Show Secreto” (2007)', intervalo: true },
+          { id: 'NkfAOGFei2w', t: 'Intervalo do Jetix (novembro de 2007)', intervalo: true }
+        ] },
+        { num: '53', nome: 'Discovery Kids', cabo: true, videos: [
+          { id: 'Z52M4sZk_Fg', t: 'Os Backyardigans · Abertura', h: '06-12', kids: true },
+          { id: 'WP82D-jh-iY', t: 'Dora, a Aventureira · Abertura (2000–2002)', h: '06-12', kids: true },
+          { id: 'kwmZQYCb9bo', t: 'Doki · Abertura no Discovery Kids (2009)', h: '12-18', kids: true },
+          { id: 'D1GNSH_8yC8', t: 'Zoboomafoo no Discovery Kids (2007)', h: '12-18', kids: true },
+          { id: 'e7Ut3fAXpEQ', t: 'Discovery Kids · Intervalos durante Barney e Seus Amigos (abril de 2006)', h: '06-12' },
+          { id: '7G3i4jz32w4', t: 'Discovery Kids · Intervalos durante Caillou (abril de 2006)', h: '12-18' },
+          { id: 'DT6F_y1z3Qg', t: 'Discovery Kids · Comerciais durante Cubolândia (2006)' },
+          { id: 'dsWDdRuEnuw', t: 'Vinhetas de intervalo do Discovery Kids (2006–2009)', intervalo: true },
+          { id: 'VRfjyToeuis', t: 'Intervalo do Discovery Kids durante Save-Ums (2006)', intervalo: true },
+          { id: 'q8erJ0LMbUQ', t: 'Zoboomafoo · Vinheta musical do Discovery Kids (2003–2005)', intervalo: true }
+        ] },
+        { num: '60', nome: 'Multishow', cabo: true, videos: [
+          { id: 'xMyoPqZNQ4Q', t: 'Cilada · Os babacas do churrasco', h: '22-24' },
+          { id: 'XHcE5EHTtxw', t: 'Cilada · Professor de academia', h: '22-24' },
+          { id: 'yHk51NTj_lo', t: 'Cilada · Barzinho', h: '22-24' },
+          { id: 'EvWK-7XHSS0', t: 'Megamix TVZ (2003)', h: '17-20', musica: true },
+          { id: 'rcI_9N5VfVI', t: 'Pitty · “Memórias” ao vivo no Prêmio Multishow (2006)', h: '20-22', musica: true },
+          { id: 'Vml49tyw5Og', t: 'Na Hora do Intervalo · Trechos (Multishow, 2007)' },
+          { id: 'WMjcrT7R22c', t: 'Multishow · Chamadas e vinhetas da programação (1999–2003)' },
+          { id: '9M5KoxTQ794', t: 'Vinheta de abertura do Cilada (Multishow, 2005)', intervalo: true },
+          { id: 'L1HWiQkF3hI', t: 'Vinhetas de intervalo do Multishow (abril de 2000)', intervalo: true },
+          { id: 'u1Y2nuMyh6s', t: 'Vinheta do Multishow (2004–2005)', intervalo: true },
+          { id: 'VLnMmwTW1bc', t: 'Vinheta do Multishow (2006–2008)', intervalo: true },
+          { id: 'L0-rKXJU1fo', t: 'Intervalo do Multishow durante o BBB7 (21/01/2007)', intervalo: true },
+          { id: 'BQzDrMBvgDQ', t: 'Intervalo do Multishow · Planeta Atlântida (2007)', intervalo: true }
+        ] },
+        { num: '70', nome: 'SporTV', cabo: true, videos: [
+          { id: '9Hh1m-xz5EM', t: 'SporTV · Intervalos raros na Copa do Mundo (31/05/2002)', h: '06-10' },
+          { id: 'Um2XI3tLekY', t: 'SporTV · Intervalo de Alemanha 0x2 Itália (Copa de 2006)', h: '15-18' },
+          { id: 'b8ihybwI7Io', t: 'SporTV News · Grêmio campeão gaúcho (2006)', h: '19-22' },
+          { id: 'LxvLym1pP4I', t: 'Missão Pan 2007 (SporTV, 07/10/2006)', h: '18-21' },
+          { id: 'VpdjIq81kVs', t: 'SporTV · Ação em São Paulo para o Pan 2007' },
+          { id: '-ian9gKC5BE', t: 'Intervalo do SporTV (18/04/2003)' },
+          { id: 'cl6RcmEj3ec', t: 'Vinheta do SporTV News (2002)', intervalo: true },
+          { id: 'KtyD1-KOQ4Q', t: 'Chamada de Boca Juniors x São Caetano (SporTV, Libertadores 2004)', intervalo: true },
+          { id: 'j87xU-iyuxE', t: 'Institucional do SporTV na Copa (2006)', intervalo: true },
+          { id: 'tXRmEKch8ps', t: 'Vinheta da Taça Libertadores (SporTV, 2006)', intervalo: true },
+          { id: '4w-638V-OJo', t: 'Vinheta de chamada do SporTV (2006–2009)', intervalo: true },
+          { id: '_pZyACSwPCk', t: 'Vinheta do SporTV (2007–2008)', intervalo: true }
+        ] },
+        { num: '71', nome: 'ESPN Brasil', cabo: true, videos: [
+          { id: 'N6BHkKMzt9c', t: 'Bate-Bola (ESPN Brasil, 2005)', dias: 'SEMANA', h: '12-14' },
+          { id: 'HNb8A-2-48U', t: 'Bate-Bola em Paris (ESPN Brasil, 15/05/2006)', dias: 'SEMANA', h: '12-14' },
+          { id: 'XDqfd55bSSg', t: 'Linha de Passe (ESPN Brasil, 23/04/2007)', dias: 'SEG', h: '21-24' },
+          { id: '-z65ZPU3n3g', t: 'Linha de Passe (ESPN Brasil, 05/03/2007)', dias: 'SEG', h: '21-24' },
+          { id: 'MqplKppsMfA', t: 'Linha de Passe · trecho (ESPN Brasil, 18/02/2008)', dias: 'SEG', h: '21-24' },
+          { id: 'vC6jM1a0D_w', t: 'ESPN · Intervalos comerciais (12/06/2000)' },
+          { id: 'pclavt_tkgU', t: 'ESPN · Intervalos de 2006 e 2007' },
+          { id: 'Z8d_6jl4TC4', t: 'Vinheta do Linha de Passe (ESPN Brasil, 2005)', intervalo: true },
+          { id: 'UfIP5IUPwks', t: 'Vinheta do Linha de Passe na Copa (2006)', intervalo: true },
+          { id: 'Cp3MqCCXgiE', t: 'Início do Linha de Passe (ESPN Brasil, 25/07/2006)', intervalo: true },
+          { id: '6jpEXJDqzAo', t: 'Vinheta do The Book Is On The Table (ESPN Brasil, 2007)', intervalo: true }
+        ] },
+        { num: '80', nome: 'GloboNews', cabo: true, videos: [
+          { id: 'p5lHc9a2jw0', t: 'GloboNews (26/01/2009)', h: '06-12' },
+          { id: 'OQPj7R3vV-g', t: 'GloboNews · Cobertura de 8 de abril de 2003', h: '10-14' },
+          { id: 'UDMTiqmtIxw', t: 'Espaço Aberto · Energia nuclear (GloboNews, 05/07/2007)', h: '14-18' },
+          { id: 'FQWcREiWEx4', t: 'GloboNews · “DJ é músico?” (2004, completo)', h: '20-23' },
+          { id: 'ocDlTUCHKQI', t: 'Almanaque · Entrevista com o Nightwish (GloboNews, 2004)', h: '22-24' },
+          { id: 'yPr1yY7yA84', t: 'GloboNews · Bastidores da redação e das coberturas (2006)' },
+          { id: 'wuDcEpq7dfc', t: 'Vinheta da GloboNews (2001)', intervalo: true },
+          { id: 'VVzhNLoaiVk', t: 'Vinheta dos 5 anos da GloboNews (2001)', intervalo: true },
+          { id: 'QUi83tXQOKs', t: 'Abertura do Espaço Aberto (GloboNews, 2001)', intervalo: true },
+          { id: 'o96P7sxj2NQ', t: 'Vinheta interprogramas da GloboNews (2003)', intervalo: true },
+          { id: 'Wy4aE_gfrmE', t: '“A seguir” da GloboNews (2003)', intervalo: true },
+          { id: 'ae6DBpH4M84', t: 'Comerciais da GloboNews (22/03/2003)', intervalo: true },
+          { id: 'XjL53Nep5ro', t: 'Abertura do Jornal das Dez (2005–2010)', intervalo: true },
+          { id: 'C9j6qQyJywE', t: 'Abertura do Edição das 10 (GloboNews, 2009)', intervalo: true },
+          { id: 'KVQ1ld-ZNv4', t: 'Vinhetas da GloboNews (2008)', intervalo: true }
         ] }
       ]
     }

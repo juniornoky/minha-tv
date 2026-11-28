@@ -26,6 +26,9 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
       await p.click('.dock [data-acao=modos]'); await p.waitForTimeout(200); await rodar(`${era} menu de modos`); await p.keyboard.press('Escape');
       await p.keyboard.press('g'); await p.waitForTimeout(200); await rodar(`${era} guia`); await p.keyboard.press('Escape');
       await p.click('[data-acao=painel]'); await p.waitForTimeout(200); await rodar(`${era} meus vídeos`); await p.keyboard.press('Escape');
+      await p.click('.conversor'); await p.waitForTimeout(400); await rodar(`${era} TV a cabo`);
+      await p.keyboard.press('g'); await p.waitForTimeout(200); await rodar(`${era} guia na aba TV a cabo`); await p.keyboard.press('Escape');
+      await p.click('.conversor'); await p.waitForTimeout(300);
       await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(200);
     }
     for (const [nome, url] of [['controle do celular', 'controle.html'], ['modo TV', 'index.html?modo=tv']]) {
@@ -37,7 +40,7 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
     const k = await pagina(b); await k.goto(URL); await k.waitForTimeout(300);
     const focos = [];
     for (let i = 0; i < 40; i++) { await k.keyboard.press('Tab'); focos.push(await k.evaluate(() => { const a = document.activeElement; return a ? (a.getAttribute('aria-label') || a.textContent.trim().slice(0, 20) || a.tagName) : ''; })); }
-    const todos = ['Guia', 'Meus vídeos', 'Celular', 'Ajuda e atalhos', 'Liga e desliga', 'próximo canal', 'aumentar volume', 'Tela cheia'];
+    const todos = ['Guia', 'Meus vídeos', 'Celular', 'Ajuda e atalhos', 'Liga e desliga', 'próximo canal', 'aumentar volume', 'Tela cheia', 'TV aberta e TV a cabo'];
     ok(todos.every((t) => focos.some((f) => f.includes(t))), 'Tab passa por todos os botões principais');
     for (let i = 0; i < 50 && await k.evaluate(() => document.activeElement.tagName !== 'BUTTON'); i++) await k.keyboard.press('Tab');
     const contorno = await k.evaluate(() => { const a = document.activeElement; const s = getComputedStyle(a); return a.tagName === 'BUTTON' && s.outlineStyle !== 'none' && parseFloat(s.outlineWidth) >= 2; });

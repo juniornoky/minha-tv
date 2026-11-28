@@ -82,6 +82,15 @@ const ate = async (p, fn, arg, ms = 6000) => { try { await p.waitForFunction(fn,
     ok(await tv.evaluate(() => document.querySelector('#dlgGuia').open), 'GUIA abre o guia na TV');
     await toque('[data-acao="canal-"]'); await toque('[data-acao=ok]');
     ok(!(await tv.evaluate(() => document.querySelector('#dlgGuia').open)) && (await tv.textContent('#dockModo')) === 'Ao Vivo', 'escolher canal no guia pelo celular volta para o Ao Vivo');
+    await toque('[data-acao=cabo]');
+    ok((await doCanal(tv, 0, '40')).includes(await ultimo(tv)) && await ate(cel, () => /Cabo 40/.test(document.querySelector('#status').textContent) && document.querySelector('.ct-cabo').getAttribute('aria-pressed') === 'true'), 'CABO no celular leva a TV para a TV a cabo, e o celular mostra "Cabo 40"');
+    await toque('[data-acao=guia]');
+    ok(await tv.evaluate(() => document.querySelector('#dlgGuia').open && document.querySelector('#guiaAbas [data-faixa=cabo]').getAttribute('aria-pressed') === 'true'), 'GUIA abre na aba TV a cabo');
+    await toque('[data-acao=cabo]');
+    ok(await tv.evaluate(() => document.querySelector('#guiaAbas [data-faixa=aberta]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#guiaLista li').length === 8), 'com o guia aberto, CABO no celular troca a aba');
+    await toque('[data-acao=guia]');
+    await toque('[data-acao=cabo]');
+    ok(await tv.evaluate(() => document.querySelector('.conversor') === null || document.querySelector('.conversor').getAttribute('aria-pressed') === 'false') && await ate(cel, () => /Canal \d/.test(document.querySelector('#status').textContent) && document.querySelector('.ct-cabo').getAttribute('aria-pressed') === 'false'), 'CABO de novo volta para a TV aberta');
     await toque('[data-acao=sleep]');
     ok((await tv.textContent('.osd-canal')).includes('SLEEP 15'), 'S liga o sleep da TV');
     await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]');

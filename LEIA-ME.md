@@ -1,9 +1,10 @@
 # Minha TV · Anos 90 e Anos 2000
 
-Duas TVs retrô no navegador, **separadas**: uma com a TV aberta dos **anos 90** e outra dos **anos 2000 (2000 a 2010)**.
+Duas TVs retrô no navegador, **separadas**: uma com a TV aberta e a TV a cabo dos **anos 90** e outra dos **anos 2000 (2000 a 2010)**.
 O botão no topo troca de TV: a que estava na tela é desligada e removida, e a outra aparece no lugar. Nunca ficam as duas juntas.
 
-## Os canais (8 em cada TV, numeração da Grande São Paulo)
+## Os canais (20 em cada TV: 8 de TV aberta + 12 de TV a cabo)
+### TV aberta (numeração da Grande São Paulo)
 | Canal | Anos 90 | Anos 2000 |
 |---|---|---|
 | 02 | TV Cultura | TV Cultura |
@@ -15,6 +16,30 @@ O botão no topo troca de TV: a que estava na tela é desligada e removida, e a 
 | 13 | Band | Band |
 | 32 | MTV Brasil | MTV Brasil |
 
+### TV a cabo (do 40 ao 80)
+| Canal | Anos 90 | Anos 2000 |
+|---|---|---|
+| 40 | Telecine | Telecine |
+| 41 | HBO | HBO |
+| 42 | Warner Channel | Warner Channel |
+| 43 | Sony | Fox (Os Simpsons, Prison Break…) |
+| 50 | Cartoon Network | Cartoon Network |
+| 51 | Nickelodeon | Disney Channel (chegou em 2001) |
+| 52 | Fox Kids | Fox Kids · Jetix (o Fox Kids virou Jetix em 2004) |
+| 53 | Discovery Kids | Discovery Kids |
+| 60 | Multishow | Multishow |
+| 70 | SporTV | SporTV |
+| 71 | ESPN Brasil | ESPN Brasil |
+| 80 | GloboNews | GloboNews |
+
+Para passar da TV aberta para a TV a cabo, toque no **conversor** em cima da TV (a caixinha com o visor) ou no botão **CABO**.
+Canal ▲▼ anda dentro da faixa em que você está, e o CABO volta sempre para o último canal que você viu em cada faixa.
+Os números (ex.: `5` `0`) vão direto para qualquer canal, aberto ou de cabo. O guia tem uma aba para cada faixa.
+
+Nos canais de cabo, quase tudo o que sobrou daquela época no YouTube são **intervalos, vinhetas, chamadas e aberturas**
+(filmes, séries e desenhos completos costumam ser apagados por direitos autorais). Por isso eles passam mais "o clima" do canal.
+A FX dos anos 2000 ficou de fora porque quase não há vídeos dela no YouTube; no lugar entrou o canal Fox.
+
 ## Os 4 modos (botão **Modo** na barra, MENU ou teclas coloridas no celular, ou tecla `O`)
 - **Ao Vivo** (começa nele): cada emissora passa o que passava **naquele dia e horário**: Xuxa e TV Colosso de manhã, Chaves à tarde, Jornal Nacional e novela à noite, Faustão e Domingo Legal no domingo, Jô Soares de madrugada… Entre um programa e outro entra um **intervalo comercial** da própria emissora. Quem liga no mesmo minuto vê o mesmo programa. De madrugada, ou quando faltar programa para aquela hora, entra reprise de um programa da noite.
 - **Clássico:** cada canal sorteia os programas dele, a qualquer hora.
@@ -25,6 +50,7 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
 
 ## O que mais tem
 - **TV desenhada em CSS** (sem imagens): vermelha e branca nos anos 90, prata e preta nos anos 2000, com antenas, pés cromados e botões giratórios de canal e volume.
+- **Conversor da TV a cabo** em cima da TV: visor vermelho nos 90 e azul nos 2000, com o número do canal de cabo (na TV aberta ele mostra o relógio, como os aparelhos da época).
 - **Sleep:** a TV desliga sozinha depois de 15, 30, 60 ou 90 minutos (tecla `S` ou botão S do controle).
 - **Chiado** ao trocar de canal (som e imagem gerados na hora), letreiro verde nos 90 e azul nos 2000, filtro de TV de tubo.
 - **Guia** com o que passa agora e depois em cada emissora.
@@ -36,8 +62,9 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
   (ex.: `seu-site.com/tv`). A programação ocupa a tela inteira, sem moldura, e aparece um **QR code** com um **código de 4 números**.
   No controle da própria TV: **OK** liga e mostra o programa, **setas** trocam canal e volume, **números** vão direto ao canal,
   tecla **vermelha** troca de TV (90 ⇄ 2000), **verde** abre os modos, **amarela** o guia e **azul** mostra o código de novo.
+  Para a TV a cabo: digite o número (40 a 80) ou abra o guia e suba até a aba **TV a cabo**.
 - **Controle no celular:** aponte a câmera para o QR code, ou abra **controle.html** no celular e digite o código.
-  O celular vira um controle remoto completo: power, MENU, cruz de CH/VOL com OK, info, mudo, S (sleep), números, GUIA,
+  O celular vira um controle remoto completo: power, **CABO**, MENU, cruz de CH/VOL com OK, info, mudo, S (sleep), números, GUIA,
   A/V (troca de TV) e as **4 teclas coloridas dos modos**. Em cima aparece o que está passando na TV.
   Segurar CH ou VOL repete, a tela do celular não apaga, e se a TV for recarregada o celular reconecta sozinho.
 - No site normal, o botão **Celular** da barra mostra o QR code: dá para usar o celular de controle no computador também.
@@ -89,7 +116,7 @@ Tudo fica no `catalogo.js`:
 > Os nomes das emissoras aparecem só como texto, sem logotipos, e a TV desenhada não usa logo de nenhuma marca.
 
 ## Atalhos do teclado
-`Enter` liga/desliga · `↑ ↓` canal · `← →` volume · `0–9` número do canal · `O` modos · `T` troca de TV · `G` guia · `I` info · `M` mudo · `F` filtro · `C` tela cheia · `V` meus vídeos
+`Enter` liga/desliga · `↑ ↓` canal · `← →` volume · `0–9` número do canal · `A` TV aberta ⇄ TV a cabo · `O` modos · `T` troca de TV · `G` guia · `I` info · `M` mudo · `F` filtro · `C` tela cheia · `V` meus vídeos
 
 ## Arquivos
 | Arquivo | Para que serve |
@@ -112,11 +139,12 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 9 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 11 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
-resistência (sessão longa, internet lenta, catálogo gigante) e o celular como controle com o modo TV
-(usando um servidor de mensagens local no lugar do público).
+resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
+(usando um servidor de mensagens local no lugar do público), a TV a cabo (conversor, faixas, guia com abas, Kids, memória)
+e, por último, a conferência de **todos os vídeos no YouTube de verdade** (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
 ```
@@ -125,4 +153,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-O YouTube de verdade não entra nos testes (é trocado por um falso); para conferir os vídeos reais, use o `verificar.html`.
+Nos grupos 3 a 10 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 11 confere os vídeos reais;
+no navegador, o `verificar.html` faz a mesma conferência.

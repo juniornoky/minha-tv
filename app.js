@@ -30,7 +30,7 @@
   const escHtml = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const limitar = (n, a, b) => Math.max(a, Math.min(b, n));
 
-  let extras = limparExtras(MEM.ler('extras', null));      // vídeos que você adicionou neste navegador
+  let extras = limparExtras(MEM.ler('extras', {}));        // vídeos que você adicionou neste navegador
   let doArquivo = limparExtras(null);                       // vídeos do arquivo meus-videos.json (se existir)
   const titulos = MEM.ler('titulos', {});                   // títulos descobertos no YouTube
   const duracoes = MEM.ler('duracoes', {});                 // durações descobertas pelo player
@@ -81,7 +81,7 @@
         vistos.add(v.id);
         videos.push(Object.assign({}, v, { t: v.t || titulos[v.id] || 'Vídeo do YouTube' }));
       });
-      return { num: c.num, nome: c.nome, videos };
+      return { num: c.num, nome: c.nome, cabo: c.cabo === true, videos };
     });
   }
 
@@ -129,7 +129,17 @@
     return listas[modo].filter((v) => !ruins[v.id]);
   }
 
-  const salvarEstado = () => { if (era && est) MEM.gravar('estado:' + era, est); };
+  // TV aberta e TV a cabo: CH ▲▼ anda dentro da faixa; o botão CABO troca de faixa.
+  const faixaDe = (c) => (c && c.cabo ? 'cabo' : 'aberta');
+  const naFaixa = (f) => canais.map((c, i) => (faixaDe(c) === f ? i : -1)).filter((i) => i >= 0);
+  const temCabo = () => canais.some((c) => c.cabo);
+
+  const salvarEstado = () => {
+    if (!era || !est) return;
+    const c = canais[est.canal];
+    if (c) est.ultimo[faixaDe(c)] = c.num;   // lembra o último canal de cada faixa
+    MEM.gravar('estado:' + era, est);
+  };
   const duracoesTodas = () => Object.assign({}, doArquivo.duracoes, duracoes);
 
   /* ---------- sons feitos na hora (sem arquivos) ---------- */
@@ -215,6 +225,10 @@
   function htmlTV(tv) {
     return `
       <div class="antenas" aria-hidden="true"><i class="ant esq"></i><i class="ant dir"></i><b class="domo"></b></div>
+      ${temCabo() ? `<button type="button" class="conversor" data-acao="cabo" aria-pressed="false" aria-label="CABO: conversor da TV a cabo, troca entre TV aberta e TV a cabo">
+        <span class="cv-visor" aria-hidden="true"><span class="cv-txt"></span></span>
+        <span class="cv-marca" aria-hidden="true">CABO</span><span class="cv-luz" aria-hidden="true"></span>
+      </button>` : ''}
       <div class="corpo">
         <div class="frente">
           <div class="col-tela">
@@ -256,12 +270,14 @@
       tv: sec, tela: $('.tela', sec), ponto: $('.ponto-player', sec), chiado: $('.chiado', sec),
       canal: $('.osd-canal', sec), info: $('.osd-info', sec), nome: $('.osd-nome', sec), titulo: $('.osd-titulo', sec),
       vol: $('.osd-vol', sec), vtxt: $('.osd-vtxt', sec), barra: $('.barra', sec), msg: $('.osd-msg', sec),
-      toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec)
+      toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec),
+      cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec)
     };
     el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} });
     sec.classList.toggle('filtro', !!est.filtro);
     atualizarKnobs();
     atualizarBotoes();
+    atualizarConversor();
     setTimeout(() => sec.classList.remove('entrando'), 500);
   }
 
@@ -293,6 +309,8 @@
     if (!MODOS.some((m) => m.id === est.modo)) est.modo = 'aovivo';
     est.mudo = est.mudo === true;
     if (typeof est.filtro !== 'boolean') est.filtro = id === 'anos90';
+    const ult = est.ultimo && typeof est.ultimo === 'object' && !Array.isArray(est.ultimo) ? est.ultimo : {};
+    est.ultimo = { aberta: typeof ult.aberta === 'string' ? ult.aberta : '', cabo: typeof ult.cabo === 'string' ? ult.cabo : '' };
     listas = {}; posLista = {};
     canais = canaisDe(id);
     est.canal = limitar(est.canal | 0, 0, canais.length - 1);
@@ -352,7 +370,7 @@
     [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
     mensagem('');
     atual = null;
-    atualizarKnobs(); atualizarBotoes();
+    atualizarKnobs(); atualizarBotoes(); atualizarConversor();
   }
 
   function criarPlayer() {
@@ -506,10 +524,27 @@
       if (ligada) sintonizar(); else aviso('Ligue a TV primeiro');
       return;
     }
-    est.canal = (est.canal + delta + canais.length) % canais.length;
+    const faixa = naFaixa(faixaDe(canais[est.canal]));
+    const pos = Math.max(0, faixa.indexOf(est.canal));
+    est.canal = faixa[(pos + delta + faixa.length) % faixa.length];
     salvarEstado();
     if (ligada) sintonizar();
     else { mostrarCanal(); aviso('Canal ' + canais[est.canal].num + ' · ' + canais[est.canal].nome + ' — aperte ⏻ para ligar'); }
+  }
+  // Botão CABO: vai para o último canal visto na outra faixa.
+  function alternarCabo() {
+    // nos modos Kids e Música nenhuma faixa está marcada: CABO leva para a TV a cabo
+    const outra = !emLista() && faixaDe(canais[est.canal]) === 'cabo' ? 'aberta' : 'cabo';
+    const faixa = naFaixa(outra);
+    if (!faixa.length) { aviso('Esta TV não tem canais de ' + (outra === 'cabo' ? 'TV a cabo' : 'TV aberta')); return; }
+    if (emLista()) { est.modo = 'aovivo'; atualizarBotoes(); }
+    const lembrado = faixa.find((i) => canais[i].num === est.ultimo[outra]);
+    est.canal = lembrado === undefined ? faixa[0] : lembrado;
+    salvarEstado();
+    const c = canais[est.canal];
+    aviso((outra === 'cabo' ? 'TV a cabo' : 'TV aberta') + ' · canal ' + c.num + ' ' + c.nome + (ligada ? '' : ' — aperte ⏻ para ligar'));
+    if (ligada) sintonizar(); else mostrarCanal();
+    atualizarBotoes();
   }
   function irParaCanal(i) {
     if (i < 0 || i >= canais.length) return;
@@ -520,6 +555,7 @@
     if (!ligada) return;
     if (emLista()) { aviso('No modo ' + modoNome(est.modo) + ', use Canal ▲▼ para trocar'); return; }
     digitos = (digitos + n).slice(-2);
+    el.canal.classList.remove('cabo');
     el.canal.textContent = digitos.length === 1 ? digitos + '-' : digitos;
     piscar(el.canal, 2500);
     clearTimeout(digitosT);
@@ -553,19 +589,39 @@
   function mostrarCanal() {
     const c = canais[est.canal];
     el.canal.textContent = '';
+    el.canal.classList.toggle('cabo', !emLista() && !!c.cabo);
     if (emLista()) el.canal.textContent = est.modo === 'kids' ? 'KIDS' : '♪ MÚSICA';
     else if (era === 'anos90') {
       const n = document.createElement('span'); n.textContent = c.num;
       const nome = document.createElement('small'); nome.textContent = c.nome.toUpperCase();
       el.canal.append(n, nome);
+    } else if (c.cabo) { // nomes de cabo são compridos: o nome vai numa linha menor embaixo
+      const nome = document.createElement('small'); nome.textContent = c.nome.toUpperCase();
+      el.canal.append(c.num, nome);
     } else el.canal.textContent = c.num + ' ' + c.nome.toUpperCase();
     if (ligada) piscar(el.canal, 3500);
     atualizarKnobs();
+    atualizarConversor();
   }
+  // O visor do conversor: número do canal de cabo, ou o relógio (como os aparelhos da época).
+  function atualizarConversor() {
+    if (!el.cv || !est) return;
+    const c = canais[est.canal];
+    const noCabo = !!(c && c.cabo) && !emLista();
+    el.cv.setAttribute('aria-pressed', noCabo ? 'true' : 'false');
+    el.cv.classList.toggle('ativo', ligada && noCabo);
+    el.cv.classList.toggle('aceso', ligada);
+    const h = new Date();
+    const txt = !ligada ? '' : noCabo ? c.num : String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
+    el.cvTxt.textContent = txt;
+    // o nome lido em voz alta começa com o que está escrito no visor (exigência de acessibilidade)
+    el.cv.setAttribute('aria-label', (txt ? txt + ' ' : '') + 'CABO: conversor da TV a cabo, troca entre TV aberta e TV a cabo');
+  }
+  setInterval(atualizarConversor, 15000);
   function mostrarInfo(ms) {
     if (!ligada) return;
     const c = (atual && atual.origem) || canais[est.canal];
-    el.nome.textContent = (emLista() ? modoNome(est.modo).toUpperCase() + ' · ' : '') + 'CANAL ' + c.num + ' · ' + c.nome.toUpperCase();
+    el.nome.textContent = (emLista() ? modoNome(est.modo).toUpperCase() + ' · ' : '') + (c.cabo ? 'CABO ' : 'CANAL ') + c.num + ' · ' + c.nome.toUpperCase();
     el.titulo.textContent = atual ? atual.video.t : '';
     el.vol.classList.remove('mostra'); // volume e informações não aparecem juntos
     piscar(el.info, ms || 5000);
@@ -628,6 +684,8 @@
     if (mudo) mudo.setAttribute('aria-pressed', est.mudo ? 'true' : 'false');
     const modo = $('#dockModo');
     if (modo) modo.textContent = modoNome(est.modo);
+    const cabo = $('.botoeira [data-acao=cabo]');
+    if (cabo) { cabo.hidden = !temCabo(); cabo.setAttribute('aria-pressed', !emLista() && faixaDe(canais[est.canal]) === 'cabo' ? 'true' : 'false'); }
     const filtro = $('.dock [data-acao=filtro]');
     if (filtro) filtro.setAttribute('aria-pressed', est.filtro ? 'true' : 'false');
     document.body.classList.toggle('tv-ligada', ligada);
@@ -642,6 +700,7 @@
     sleepMin = SLEEP[(SLEEP.indexOf(sleepMin) + 1) % SLEEP.length];
     clearTimeout(timers.sleep);
     if (sleepMin) timers.sleep = setTimeout(() => { aviso('Boa noite! A TV desligou sozinha (sleep).'); desligar(); }, sleepMin * 60e3);
+    el.canal.classList.remove('cabo');
     el.canal.textContent = sleepMin ? 'SLEEP ' + sleepMin : 'SLEEP --';
     el.info.classList.remove('mostra'); piscar(el.canal, 2500);
     aviso(sleepMin ? `A TV desliga sozinha em ${sleepMin} minutos` : 'Sleep desligado');
@@ -666,7 +725,16 @@
 
   /* ---------- guia de programação ---------- */
   const NOMES_DIA = { DOM: 'domingo', SEG: 'segunda', TER: 'terça', QUA: 'quarta', QUI: 'quinta', SEX: 'sexta', SAB: 'sábado' };
+  let guiaFaixa = 'aberta';
   function abrirGuia() {
+    guiaFaixa = emLista() ? 'aberta' : faixaDe(canais[est.canal]);
+    desenharGuia();
+    $('#dlgGuia').showModal();
+    const sel = $('#guiaLista .atual button') || $('#guiaLista button');
+    if (sel) sel.focus();
+    publicarEstado();
+  }
+  function desenharGuia() {
     const agora = Date.now();
     const d = G.diaTV(agora), h = new Date(agora);
     const hora = String(h.getHours()).padStart(2, '0') + 'h' + String(h.getMinutes()).padStart(2, '0');
@@ -674,7 +742,11 @@
     $('#guiaPeriodo').textContent = 'Ao vivo agora: ' + NOMES_DIA[d.dia] + ', ' + hora + '. ' +
       (est.modo === 'aovivo' ? 'Toque num canal para assistir.' : 'Você está no modo ' + modoNome(est.modo) + '; tocar num canal volta para o Ao Vivo.');
     const opc = { ruins, duracoes: duracoesTodas() };
+    const abas = $('#guiaAbas');
+    abas.hidden = !temCabo();
+    abas.querySelectorAll('[data-faixa]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.faixa === guiaFaixa ? 'true' : 'false'));
     $('#guiaLista').innerHTML = canais.map((c, i) => {
+      if (temCabo() && faixaDe(c) !== guiaFaixa) return '';
       const pr = G.programacao(era, c, agora, opc);
       const dep = G.depois(era, c, agora, opc);
       return `<li class="${i === est.canal && !emLista() ? 'atual' : ''}"><button type="button" data-canal="${i}">
@@ -684,11 +756,16 @@
           <small>Depois: ${dep ? escHtml(dep.t) : '—'}</small></span>
       </button></li>`;
     }).join('');
-    $('#dlgGuia').showModal();
-    const sel = $('#guiaLista .atual button') || $('#guiaLista button');
-    if (sel) sel.focus();
+  }
+  function trocarAbaGuia(f) {
+    guiaFaixa = f === 'cabo' ? 'cabo' : 'aberta';
+    desenharGuia();
+    const b = $('#guiaAbas [data-faixa="' + guiaFaixa + '"]'); if (b) b.focus();
     publicarEstado();
   }
+  $('#guiaAbas').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-faixa]'); if (b) { som.clique(); trocarAbaGuia(b.dataset.faixa); }
+  });
   $('#guiaLista').addEventListener('click', (e) => {
     const b = e.target.closest('[data-canal]'); if (!b) return;
     $('#dlgGuia').close();
@@ -737,7 +814,7 @@
   }
   function preencherCanais() {
     const tv = tvCfg(pTv.value);
-    pCanal.innerHTML = tv.canais.map((c) => `<option value="${escHtml(c.num)}">${escHtml(c.num)} · ${escHtml(c.nome)}</option>`).join('');
+    pCanal.innerHTML = tv.canais.map((c) => `<option value="${escHtml(c.num)}">${escHtml(c.num)} · ${escHtml(c.nome)}${c.cabo ? ' (cabo)' : ''}</option>`).join('');
     if (pTv.value === era) pCanal.value = canais[est.canal].num;
   }
   pTv.addEventListener('change', () => { preencherCanais(); renderLista(); });
@@ -914,6 +991,7 @@
     liga: () => (ligada ? desligar() : ligar()),
     'canal+': () => mudarCanal(1),
     'canal-': () => mudarCanal(-1),
+    cabo: alternarCabo,
     'vol+': () => mudarVolume(5),
     'vol-': () => mudarVolume(-5),
     mudo: alternarMudo,
@@ -977,6 +1055,7 @@
     else if (/^[0-9]$/.test(k)) digitar(k);
     else if (/^[tT]$/.test(k)) { const ids = CFG.tvs.map((t) => t.id); trocarTV(ids[(ids.indexOf(era) + 1) % ids.length], ligada); }
     else if (/^[gG]$/.test(k)) abrirGuia();
+    else if (/^[aA]$/.test(k)) alternarCabo();
     else if (/^[oO]$/.test(k)) abrirModos();
     else if (/^[sS]$/.test(k)) alternarSleep();
     else if (/^[iI]$/.test(k)) ACOES.info();
@@ -1071,7 +1150,7 @@
       const c = (atual && atual.origem) || canais[est.canal] || {};
       const dlg = document.querySelector('dialog[open]');
       sala.estado({
-        ligada, era, tv: tvCfg(era).rotulo, canal: c.num || '', nome: c.nome || '',
+        ligada, era, tv: tvCfg(era).rotulo, canal: c.num || '', nome: c.nome || '', cabo: !!c.cabo,
         titulo: atual ? atual.video.t : '', modo: est.modo, modoNome: modoNome(est.modo),
         volume: est.volume, mudo: !!est.mudo, sleep: sleepMin, menu: dlg ? dlg.id.replace('dlg', '').toLowerCase() : ''
       });
@@ -1089,7 +1168,7 @@
   }
 
   // Comandos que chegam do celular.
-  const REMOTOS = ['liga', 'canal+', 'canal-', 'vol+', 'vol-', 'mudo', 'info', 'filtro', 'guia', 'modos', 'sleep', 'trocartv'];
+  const REMOTOS = ['liga', 'canal+', 'canal-', 'cabo', 'vol+', 'vol-', 'mudo', 'info', 'filtro', 'guia', 'modos', 'sleep', 'trocartv'];
   function comandoRemoto(c, g) {
     if (!celularConectado) {
       celularConectado = true;
@@ -1104,6 +1183,7 @@
       if (c === 'canal+') moverFoco(dlg, -1);
       else if (c === 'canal-') moverFoco(dlg, 1);
       else if (c === 'ok' || c === 'info') { const a = document.activeElement; if (a && dlg.contains(a) && a.tagName === 'BUTTON') a.click(); }
+      else if (c === 'cabo' && dlg.id === 'dlgGuia') trocarAbaGuia(guiaFaixa === 'cabo' ? 'aberta' : 'cabo');
       else if (c === 'voltar' || c === 'modos' || c === 'guia') dlg.close();
       else if (c === 'vol+' || c === 'vol-' || c === 'mudo') ACOES[c]();
       publicarEstado();

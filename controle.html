@@ -58,6 +58,7 @@
   <section class="controle" id="controle" aria-label="Controle remoto">
     <div class="ct-corpo">
       <div class="ct-topo">
+        <button type="button" class="ct-bt ct-cabo" data-acao="cabo" aria-pressed="false" aria-label="CABO TV aberta ou TV a cabo">CABO</button>
         <span class="ct-led" aria-hidden="true"></span>
         <button type="button" class="ct-bt ct-power" data-acao="liga" aria-label="Liga e desliga">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
@@ -145,12 +146,13 @@
     document.body.dataset.era = e.era === 'anos2000' ? 'anos2000' : 'anos90';
     $('.ct-mudo').setAttribute('aria-pressed', e.mudo ? 'true' : 'false');
     $('.ct-sleep').setAttribute('aria-pressed', e.sleep ? 'true' : 'false');
+    $('.ct-cabo').setAttribute('aria-pressed', e.cabo && e.modo !== 'kids' && e.modo !== 'musica' ? 'true' : 'false');
     document.querySelectorAll('.ct-cor').forEach((b) => b.setAttribute('aria-pressed', b.dataset.modo === e.modo ? 'true' : 'false'));
     const tv = String(e.tv || 'TV');
     if (e.menu === 'modos' || e.menu === 'guia') { status(`${e.menu === 'modos' ? 'Menu' : 'Guia'} aberto na TV · CH ▲▼ escolhe · OK confirma`, true); return; }
     if (e.menu) { status('Janela aberta na TV · aperte MENU ou GUIA para fechar', true); return; }
     if (!e.ligada) { status(`${tv} · TV desligada — aperte ⏻ para ligar`, true); return; }
-    const onde = e.modo === 'kids' || e.modo === 'musica' ? `modo ${e.modoNome}` : `Canal ${e.canal} · ${e.nome}`;
+    const onde = e.modo === 'kids' || e.modo === 'musica' ? `modo ${e.modoNome}` : `${e.cabo ? 'Cabo' : 'Canal'} ${e.canal} · ${e.nome}`;
     status(`${tv} · ${onde}${e.titulo ? ' — ' + e.titulo : ''}`, true);
   }
 

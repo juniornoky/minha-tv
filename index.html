@@ -31,12 +31,13 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v9"/><path d="M6.4 6.6a8 8 0 1 0 11.2 0"/></svg>
     </button>
     <span class="bo-grupo" role="group" aria-label="Canal">
-      <button type="button" class="bo-bt" data-acao="canal-" aria-label="CH − canal anterior">CH −</button>
-      <button type="button" class="bo-bt" data-acao="canal+" aria-label="CH + próximo canal">CH +</button>
+      <button type="button" class="bo-bt" data-acao="canal-" aria-label="CH − canal anterior"><small>CH</small> −</button>
+      <button type="button" class="bo-bt" data-acao="canal+" aria-label="CH + próximo canal"><small>CH</small> +</button>
     </span>
+    <button type="button" class="bo-bt bo-cabo" data-acao="cabo" aria-pressed="false" aria-label="CABO troca entre TV aberta e TV a cabo">CABO</button>
     <span class="bo-grupo" role="group" aria-label="Volume">
-      <button type="button" class="bo-bt" data-acao="vol-" aria-label="VOL − diminuir volume">VOL −</button>
-      <button type="button" class="bo-bt" data-acao="vol+" aria-label="VOL + aumentar volume">VOL +</button>
+      <button type="button" class="bo-bt" data-acao="vol-" aria-label="VOL − diminuir volume"><small>VOL</small> −</button>
+      <button type="button" class="bo-bt" data-acao="vol+" aria-label="VOL + aumentar volume"><small>VOL</small> +</button>
     </span>
     <button type="button" class="bo-bt" data-acao="mudo" aria-label="Mudo" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z"/><path d="M15.5 9.5l5 5M20.5 9.5l-5 5"/></svg>
@@ -81,6 +82,10 @@
     <button type="submit" class="x" aria-label="Fechar">✕</button>
   </form>
   <p class="dlg-sub" id="guiaPeriodo"></p>
+  <div class="guia-abas" id="guiaAbas" role="group" aria-label="Faixa de canais">
+    <button type="button" data-faixa="aberta" aria-pressed="true">TV aberta</button>
+    <button type="button" data-faixa="cabo" aria-pressed="false">TV a cabo</button>
+  </div>
   <ul class="guia" id="guiaLista"></ul>
 </dialog>
 
@@ -199,8 +204,11 @@
   <p><b>Controle no celular:</b> toque em <b>Celular</b> na barra de baixo e aponte a câmera para o QR code
     (ou abra <b>controle.html</b> no celular e digite o código). Na <b>Smart TV</b>, abra o endereço do site com
     <b>/tv</b> no final: a TV ocupa a tela toda e mostra o código.</p>
-  <p>São duas TVs separadas: <b>Anos 90</b> e <b>Anos 2000</b>. Cada uma tem 8 emissoras, a própria sala
-    e guarda sozinha o canal, o volume e o modo em que você parou. Troque pelo botão no topo.</p>
+  <p>São duas TVs separadas: <b>Anos 90</b> e <b>Anos 2000</b>. Cada uma tem 8 emissoras de TV aberta e
+    12 canais de <b>TV a cabo</b> (do 40 ao 80), a própria sala e guarda sozinha o canal, o volume e o modo
+    em que você parou. Troque de TV pelo botão no topo.</p>
+  <p><b>TV a cabo:</b> toque no conversor em cima da TV (ou no botão <b>CABO</b>) para passar da TV aberta
+    para a TV a cabo e voltar. Canal ▲▼ anda dentro da faixa em que você está; o guia tem uma aba para cada.</p>
   <h3>Modos</h3>
   <ul class="atalhos">
     <li><b>Ao Vivo:</b> cada emissora passa o que passava naquele dia e horário (Xuxa de manhã, Jornal Nacional à noite, Faustão no domingo…), com intervalos comerciais entre os programas. Quem liga no mesmo minuto vê o mesmo programa.</li>
@@ -215,7 +223,8 @@
     <li><kbd>Enter</kbd> liga e desliga</li>
     <li><kbd>↑</kbd> <kbd>↓</kbd> troca de canal</li>
     <li><kbd>←</kbd> <kbd>→</kbd> volume</li>
-    <li><kbd>0</kbd>–<kbd>9</kbd> digita o número do canal</li>
+    <li><kbd>0</kbd>–<kbd>9</kbd> digita o número do canal (TV a cabo: 40 a 80)</li>
+    <li><kbd>A</kbd> ou o botão <b>CABO</b>: troca entre TV aberta e TV a cabo</li>
     <li><kbd>T</kbd> troca de TV (anos 90 ⇄ 2000)</li>
     <li><kbd>O</kbd> modos · <kbd>G</kbd> guia · <kbd>I</kbd> info · <kbd>M</kbd> mudo</li>
     <li><kbd>S</kbd> sleep: a TV desliga sozinha depois de 15, 30, 60 ou 90 minutos</li>

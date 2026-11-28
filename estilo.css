@@ -267,11 +267,44 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .perna.t1 { left: 31cqw; height: 12.5cqw; transform: rotate(7deg); filter: brightness(.62); }
 .perna.t2 { right: 31cqw; height: 12.5cqw; transform: rotate(-7deg); filter: brightness(.62); }
 
+/* conversor da TV a cabo, em cima da TV (é um botão: troca TV aberta ⇄ TV a cabo) */
+.conversor {
+  position: absolute; z-index: 1; top: 13.6cqw; right: 16cqw; width: 24cqw; height: 6.8cqw; min-height: 24px;
+  display: flex; align-items: center; gap: 1.4cqw; padding: 0 1.6cqw;
+  border: 0; border-radius: .9cqw .9cqw .3cqw .3cqw; cursor: pointer; color: inherit; font: inherit;
+  background: linear-gradient(#3d3e43, #25262a 55%, #17181b);
+  box-shadow: inset 0 .25cqw .2cqw rgba(255, 255, 255, .18), 0 .6cqw 1.2cqw rgba(0, 0, 0, .45);
+}
+.conversor::before { /* ranhuras de ventilação */
+  content: ''; position: absolute; left: 1.4cqw; right: 1.4cqw; top: .7cqw; height: .9cqw; border-radius: .2cqw;
+  background: repeating-linear-gradient(90deg, rgba(0, 0, 0, .55) 0 .35cqw, transparent .35cqw .8cqw);
+}
+.conversor:active { transform: translateY(.15cqw); }
+.cv-visor {
+  flex: none; display: grid; place-items: center; width: 10.5cqw; height: 3.6cqw; margin-top: 1cqw; border-radius: .4cqw;
+  background: #160506; box-shadow: inset 0 .2cqw .4cqw rgba(0, 0, 0, .8);
+  font: 3.3cqw/1 'VT323', monospace; color: #ff3b2f; text-shadow: 0 0 .8cqw rgba(255, 50, 40, .8);
+}
+.cv-marca { margin-top: 1cqw; font: 800 max(7px, 1.45cqw)/1 var(--ui); letter-spacing: .18em; color: #c9c9cc; }
+.cv-luz { flex: none; width: 1.1cqw; height: 1.1cqw; margin: 1cqw 0 0 auto; border-radius: 50%; background: #3b0e0e; }
+.conversor.aceso .cv-luz { background: #ff3b2f; box-shadow: 0 0 .8cqw #ff3b2f; }
+.conversor.ativo .cv-luz { background: #3cff6c; box-shadow: 0 0 .8cqw #3cff6c; }
+/* anos 2000: decodificador digital preto brilhante, visor azul */
+.tv2000 .conversor {
+  border-radius: .5cqw; background: linear-gradient(#2c2f35, #0d0e11 60%, #050506);
+  box-shadow: inset 0 .2cqw .15cqw rgba(255, 255, 255, .22), 0 .6cqw 1.2cqw rgba(0, 0, 0, .6);
+}
+.tv2000 .conversor::before { top: .5cqw; height: .2cqw; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .22), transparent); }
+.tv2000 .cv-visor { background: #020a14; font: 700 2.3cqw/1 'Orbitron', var(--ui); color: #6cc7ff; text-shadow: 0 0 .8cqw rgba(70, 168, 255, .9); }
+.tv2000 .conversor.aceso .cv-luz { background: #46a8ff; box-shadow: 0 0 .8cqw #46a8ff; }
+.tv2000 .conversor.ativo .cv-luz { background: #7dffb0; box-shadow: 0 0 .8cqw #7dffb0; }
+
 
 /* letreiro verde dos anos 90 */
 .tv90 .osd { font-family: 'VT323', 'Courier New', monospace; color: #7dff8a; text-shadow: 0 0 .5cqw #2bff52; }
 .tv90 .osd-canal { top: 6%; right: 7%; font-size: 8cqw; line-height: 1; }
 .tv90 .osd-canal small { display: block; margin-top: .15em; font-size: .34em; letter-spacing: .08em; text-align: right; }
+.tv90 .osd-canal.cabo::before { content: 'CABO'; display: block; margin-bottom: .08em; font-size: .3em; letter-spacing: .14em; text-align: right; }
 .tv90 .osd-info { left: 7%; right: 7%; bottom: 8%; font-size: max(13px, 3.2cqw); line-height: 1.1; }
 .tv90 .osd-info b { display: block; font-weight: 400; font-size: 1.15em; }
 .tv90 .osd-vol { left: 7%; right: 7%; bottom: 9%; display: flex; align-items: center; gap: 1.4cqw; font-size: max(13px, 3cqw); }
@@ -298,6 +331,12 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
   border-left: .5cqw solid #6cc7ff;
 }
 .tv2000 .osd-info b { display: block; font: 700 max(12px, 2cqw)/1.2 'Orbitron', var(--ui); color: #9fe0ff; letter-spacing: .06em; }
+.tv2000 .osd-canal.cabo { text-align: right; }
+.tv2000 .osd-canal small { display: block; margin-top: .35em; font-size: .5em; letter-spacing: .05em; white-space: nowrap; }
+.tv2000 .osd-canal.cabo::before {
+  content: 'CABO'; margin-right: .5em; padding: .12em .35em; border-radius: .2em; vertical-align: .12em;
+  font-size: .6em; background: #6cc7ff; color: #04192a;
+}
 .tv2000 .osd-vol {
   left: 20%; right: 20%; bottom: 24%; display: flex; align-items: center; gap: 1.4cqw;
   padding: 1cqw 1.6cqw; border-radius: 1cqw; background: rgba(8, 50, 120, .82);
@@ -342,6 +381,8 @@ body[data-era=anos2000] { --ct1: #4b4f56; --ct2: #363a40; --ct3: #24272c; --tecl
 .ct-led.pisca { background: #ff3b3b; box-shadow: 0 0 2.6cqw #ff3b3b; }
 .ct-power { width: 18cqw; aspect-ratio: 1; border-radius: 50%; color: #d22b2b; }
 .ct-power svg { stroke-width: 2.6; }
+.ct-cabo { margin-right: auto; height: 12.5cqw; padding: 0 5.5cqw; border-radius: 6.25cqw; font: 800 4.6cqw/1 var(--ui); letter-spacing: .06em; }
+.ct-cabo[aria-pressed=true] { outline: .9cqw solid var(--acc); outline-offset: .5cqw; }
 .tv-ligada .ct-power { color: #2f9e44; }
 .ct-cruz-area { grid-area: cruz; position: relative; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); aspect-ratio: 1; }
 .ct-redondo { width: 17cqw; aspect-ratio: 1; border-radius: 50%; place-self: center; font-size: 6.2cqw; font-weight: 800; }
@@ -422,6 +463,10 @@ body[data-era=anos2000] .dlg { background: #0e1824; }
 .guia .atual button { border-color: var(--acc); background: rgba(255, 255, 255, .06); }
 .g-num { font: 700 26px/1 'VT323', monospace; color: var(--acc); text-align: center; }
 body[data-era=anos2000] .g-num { font: 700 18px/1 'Orbitron', var(--ui); }
+.guia-abas { display: flex; gap: 4px; margin: 4px 0 10px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, .3); border: 1px solid var(--borda); }
+.guia-abas[hidden] { display: none; }
+.guia-abas button { flex: 1; min-height: 40px; border: 0; border-radius: 999px; cursor: pointer; background: transparent; color: var(--suave); font: 800 14px/1 var(--ui); }
+.guia-abas button[aria-pressed=true] { background: var(--acc); color: var(--acc-ink); }
 .g-txt b { display: block; font-size: 15px; }
 .g-txt span, .g-txt small { display: block; font-size: 14px; color: #e8dfd4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .g-txt small { color: var(--suave); font-size: 13px; }
@@ -546,11 +591,18 @@ body[data-era=anos2000] .modos-voltar { border-color: #6cc7ff; color: #eaf6ff; }
 .bo-bt svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .botoeira > .bo-bt { border: 1px solid var(--borda); background: rgba(0, 0, 0, .3); }
 .bo-power { width: 50px; border-radius: 50%; color: #ff6b5b !important; }
+.bo-bt[hidden] { display: none; }
+.bo-bt small { font: inherit; }
+.bo-cabo { letter-spacing: .08em; }
 @media (max-width: 420px) {
   .botoeira { gap: 6px; flex-wrap: nowrap; }
-  .bo-bt { min-width: 40px; padding: 0 8px; font-size: 12px; }
+  .bo-bt { min-width: 40px; padding: 0 8px; font-size: 12px; white-space: nowrap; }
   .bo-power { width: 44px; }
+  /* CH e VOL empilhados: "CH" pequeno em cima, − / + grande embaixo */
+  .bo-grupo .bo-bt { flex-direction: column; gap: 2px; min-width: 38px; padding: 0 6px; font-size: 18px; line-height: 1; }
+  .bo-grupo .bo-bt small { font-size: 9px; letter-spacing: .1em; opacity: .75; }
 }
+@media (max-width: 349px) { .bo-cabo { display: none; } } /* fica o conversor em cima da TV */
 .tv-ligada .bo-power { color: #47d16c !important; }
 .bo-bt[aria-pressed=true] { color: var(--acc); }
 
@@ -565,6 +617,7 @@ body[data-era=anos2000] .modos-voltar { border-color: #6cc7ff; color: #eaf6ff; }
   .tv { width: min(62vw, 1000px, calc((100dvh - 112px) / .7)); }
   .antenas { height: 8cqw; }
   .ant { height: 10cqw; }
+  .conversor { top: 1.6cqw; }
   .pernas { display: none; }
   .botoeira { flex-direction: column; flex-wrap: nowrap; }
   .dock { margin-bottom: max(4px, env(safe-area-inset-bottom)); padding: 3px; }

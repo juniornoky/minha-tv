@@ -9,13 +9,17 @@ const TESTES = [
   ['6-acessibilidade-desempenho.js', 'Acessibilidade e desempenho'],
   ['7-verificador.js', 'Página verificar.html'],
   ['8-resistencia.js', 'Resistência (sessão longa, internet lenta, catálogo gigante)'],
-  ['9-celular-e-tv.js', 'Celular como controle e modo TV']
+  ['9-celular-e-tv.js', 'Celular como controle e modo TV'],
+  ['10-tv-a-cabo.js', 'TV a cabo (conversor, faixas, guia, Kids, memória)'],
+  ['11-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
 ];
+// atrás de um proxy (HTTPS_PROXY), o fetch do Node só usa o proxy com esta variável
+const env = Object.assign({}, process.env, process.env.HTTPS_PROXY || process.env.https_proxy ? { NODE_USE_ENV_PROXY: '1' } : {});
 const resumo = [];
 for (const [arq, nome] of TESTES) {
   console.log(`\n=== ${nome} ===`);
   const t0 = Date.now();
-  const r = spawnSync(process.execPath, [path.join(__dirname, arq)], { stdio: 'inherit', env: process.env });
+  const r = spawnSync(process.execPath, [path.join(__dirname, arq)], { stdio: 'inherit', env });
   resumo.push([nome, r.status === 0, Math.round((Date.now() - t0) / 1000)]);
 }
 console.log('\n================ RESUMO ================');
