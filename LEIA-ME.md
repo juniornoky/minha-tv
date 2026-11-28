@@ -75,7 +75,8 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
 - **Modo TV:** no navegador da Smart TV (ou num computador ligado na TV), abra o endereço do site com **/tv** no final
   (ex.: `seu-site.com/tv`). A programação ocupa a tela inteira, sem moldura, e aparece um **QR code** com um **código de 4 números**.
   No controle da própria TV: **OK** liga e mostra o programa, **setas** trocam canal e volume, **números** vão direto ao canal,
-  tecla **vermelha** troca de TV (90 ⇄ 2000), **verde** abre os modos, **amarela** o guia e **azul** mostra o código de novo.
+  tecla **vermelha** troca de TV (90 ⇄ 2000), **verde** abre os modos, **amarela** o guia e **azul** mostra o código de novo
+  (a tecla **Voltar** esconde o código e fecha o guia ou os modos).
   Para a TV a cabo: digite o número (40 a 80) ou abra o guia e suba até a aba **TV a cabo**.
 - **Controle no celular:** aponte a câmera para o QR code, ou abra **controle.html** no celular e digite o código.
   O celular vira um controle remoto completo: power, **CABO**, MENU, cruz de CH/VOL com OK, info, mudo, S (sleep), números, GUIA,
@@ -154,7 +155,7 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 14 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 15 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
@@ -162,7 +163,9 @@ resistência (sessão longa, internet lenta, catálogo gigante), o celular como 
 o vídeo começando sozinho (em navegador que deixa começar com som e em navegador que só deixa sem som, como o iPhone),
 a estabilidade (nenhum botão repetido, todos os botões em todos os estados, um "teste do macaco" com 800 toques aleatórios,
 memória do navegador bloqueada ou cheia, toques rápidos seguidos), a "cara de TV" (imagem inteira em cada formato e
-tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive se o `formatos.js` bate com o formato
+tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco), uma bateria final que confere pelos
+pixels da tela que a imagem aparece de verdade (na TV do site, na Smart TV com as teclas do controle e ligando pelo
+celular, em todos os caminhos) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive se o `formatos.js` bate com o formato
 de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
@@ -172,5 +175,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-Nos grupos 3 a 11, 13 e 14 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
+Nos grupos 3 a 11 e 13 a 15 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
 no navegador, o `verificar.html` faz a mesma conferência.

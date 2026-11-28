@@ -81,20 +81,21 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .tela { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; isolation: isolate; }
 .tela > iframe, .tela > .ponto-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; }
 /* O vídeo cabe INTEIRO na tela, sem cortar nada (o app.js calcula pelo formato de cada vídeo): o player tem a largura
-   exata do vídeo e uma folga vazia em cima e embaixo, recortada — é lá que o YouTube desenha o título, os botões
-   e o logo. O vídeo também não recebe toques: nada de menu, título ou pausa do YouTube. */
+   exata do vídeo e uma folga vazia em cima e embaixo — é lá que o YouTube desenha o título, os botões e o logo.
+   A folga fica fora da tela (escondida pela borda) ou embaixo das tarjas pretas. O vídeo não recebe toques.
+   IMPORTANTE: nada de filter, clip-path ou transform no próprio iframe — no Safari do iPhone a imagem fica preta. */
 .tela > iframe {
   inset: auto; left: var(--yt-l, 0); top: var(--yt-t, 0); width: var(--yt-w, 100%); height: var(--yt-h, 100%);
-  clip-path: var(--yt-recorte, none); pointer-events: none;
+  pointer-events: none;
 }
+.tarjas i { position: absolute; left: 0; right: 0; z-index: 2; height: var(--tarja, 0px); background: #000; pointer-events: none; }
+.tarja-cima { top: 0; }
+.tarja-baixo { bottom: 0; }
 /* troca automática de programa: corte seco para o preto até o próximo começar */
 .tela.corte::before { content: ''; position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 /* internet engasgou no meio do programa: "sinal fraco" em vez da bolinha do YouTube */
 .tela.sinal-fraco .chiado { opacity: .6; }
 .tela.pausado .chiado { opacity: 1; }   /* algo pausou o vídeo: cobre a tela (sem a tela de pausa do YouTube) até voltar */
-/* filtro de TV de tubo também na imagem: cor mais forte e um pouco mais suave */
-.tv90.filtro .tela > iframe { filter: saturate(1.2) contrast(1.06) blur(.3px); }
-.tv2000.filtro .tela > iframe { filter: saturate(1.08) contrast(1.03); }
 .chiado {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3;
   image-rendering: pixelated; opacity: 0; pointer-events: none; transition: opacity .12s;

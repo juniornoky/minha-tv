@@ -263,6 +263,7 @@
     return `
       <div class="tela">
         <div class="ponto-player"></div>
+        <div class="tarjas" aria-hidden="true"><i class="tarja-cima"></i><i class="tarja-baixo"></i></div>
         <canvas class="chiado" width="160" height="120" aria-hidden="true"></canvas>
         <div class="scan"></div>
         <div class="osd" aria-hidden="true">
@@ -755,8 +756,9 @@
   // O visor do conversor (enfeite): número do canal de cabo, ou o relógio (como os aparelhos da época).
   // Encaixa o vídeo na tela como o modo "sem corte" das TVs boas: a imagem inteira cabe na tela, sem cortar nada
   // (gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa preta em cima e embaixo; as faixas laterais
-  // de um vídeo "janela" ficam fora). O player tem a largura exata do vídeo e uma folga vazia em cima e embaixo,
-  // escondida: é lá que o YouTube desenha o título, os botões e o logo.
+  // de um vídeo "janela" ficam fora). O player tem a largura exata do vídeo e uma folga vazia em cima e embaixo:
+  // é lá que o YouTube desenha o título, os botões e o logo. A folga fica fora da tela ou embaixo das tarjas
+  // pretas. Nada de filtro ou recorte (clip-path) no próprio vídeo: no iPhone isso deixa a imagem preta.
   function encaixar() {
     if (!el.tela) return;
     const W = el.tela.offsetWidth, H = el.tela.offsetHeight;          // tamanho real (sem a animação de entrada)
@@ -772,7 +774,8 @@
     s.setProperty('--yt-h', Math.round(h + 2 * folga) + 'px');
     s.setProperty('--yt-l', Math.round((W - w) / 2) + 'px');
     s.setProperty('--yt-t', Math.round((H - h) / 2 - folga) + 'px');
-    s.setProperty('--yt-recorte', 'inset(' + folga + 'px 0)');
+    s.setProperty('--yt-folga', folga + 'px');
+    s.setProperty('--tarja', Math.max(0, Math.round((H - h) / 2)) + 'px');   // tarja preta por cima da folga, se ela entrar na tela
     el.tela.dataset.formato = tipo || 'desconhecido';
   }
 
@@ -1209,6 +1212,8 @@
       else if (eVoltar(e)) { dlg.close(); e.preventDefault(); }
       return;
     }
+    // Smart TV: "Voltar" esconde o cartão do código do celular (se estiver na tela)
+    if (MODO_TV && eVoltar(e) && !$('#parTV').hidden && ligada) { $('#parTV').hidden = true; e.preventDefault(); return; }
     const cor = TECLAS_COR[e.key] || TECLAS_COR[e.keyCode];
     if (cor) { if (cor === 'celular' && MODO_TV) mostrarParTV(true); else ACOES[cor](); e.preventDefault(); return; }
     const alvo = e.target.closest ? e.target : document.body;

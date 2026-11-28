@@ -14,20 +14,22 @@ const medidas = (p) => p.evaluate(() => {
   const t = tela.getBoundingClientRect(), r = f.getBoundingClientRect();
   const id = (__yt.loads.at(-1) || {}).videoId;
   const F = window.MINHA_TV_FORMATOS, tipo = ['4:3', '16:9', 'janela'].find((k) => [].concat(F[k]).join(' ').split(' ').includes(id)) || '';
-  const folga = parseFloat((getComputedStyle(f).clipPath.match(/inset\(([\d.]+)px/) || [])[1] || 0);
+  const folga = parseFloat(tela.style.getPropertyValue('--yt-folga')) || 0, tarja = parseFloat(tela.style.getPropertyValue('--tarja')) || 0;
   const quadro = tipo === '4:3' ? 4 / 3 : 16 / 9, imagem = tipo === '16:9' ? 16 / 9 : 4 / 3;
   // o YouTube encaixa o quadro dentro do player: largura toda, centralizado na altura
   const qh = r.width / quadro, qTop = r.top + (r.height - qh) / 2;
   const iw = qh * imagem, iLeft = r.left + (r.width - iw) / 2;       // a imagem de verdade (sem as faixas do quadro)
   return { id, tipo, folga, t: { l: t.left, t: t.top, w: t.width, h: t.height }, img: { l: iLeft, t: qTop, w: iw, h: qh },
-    visTop: r.top + folga, visBot: r.bottom - folga, qTop, qBot: qTop + qh,
+    // parte do player que aparece: dentro da tela e fora das tarjas pretas
+    visTop: Math.max(r.top, t.top + tarja), visBot: Math.min(r.bottom, t.bottom - tarja), qTop, qBot: qTop + qh,
+    semEfeito: ['filter', 'clipPath', 'transform'].every((k) => { const v = getComputedStyle(f)[k]; return !v || v === 'none'; }),
     toques: getComputedStyle(f).pointerEvents, noMeio: (() => { const e = document.elementFromPoint(t.left + t.width / 2, t.top + t.height / 2); return e ? e.tagName : ''; })(),
     corte: getComputedStyle(tela).overflow, formatoTela: tela.dataset.formato };
 });
 const confere = (m, nome) => {
   const dentro = m.img.l >= m.t.l - 1.5 && m.img.t >= m.t.t - 1.5 && m.img.l + m.img.w <= m.t.l + m.t.w + 1.5 && m.img.t + m.img.h <= m.t.t + m.t.h + 1.5;
   const cheia = Math.abs(m.img.w - m.t.w) <= 2 || Math.abs(m.img.h - m.t.h) <= 2;        // encosta em dois lados: maior possível
-  const semYT = m.folga >= 60 && Math.abs(m.visTop - m.qTop) <= 1.5 && Math.abs(m.visBot - m.qBot) <= 1.5;   // só o quadro do vídeo aparece
+  const semYT = m.folga >= 60 && Math.abs(m.visTop - m.qTop) <= 1.5 && Math.abs(m.visBot - m.qBot) <= 1.5 && m.semEfeito;   // só o quadro do vídeo aparece, sem filtro/recorte no vídeo
   return { ok: dentro && cheia && semYT, txt: `${nome} — vídeo ${m.tipo || '?'}: imagem ${Math.round(m.img.w)}×${Math.round(m.img.h)} na tela ${Math.round(m.t.w)}×${Math.round(m.t.h)}${dentro ? ', inteira' : ', CORTADA'}${cheia ? ', no maior tamanho' : ', PEQUENA'}${semYT ? `, faixa do YouTube (${Math.round(m.folga)} px) escondida` : ', YOUTUBE APARECE'}` };
 };
 
