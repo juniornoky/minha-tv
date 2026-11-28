@@ -34,8 +34,8 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
     const p = await pagina(b);
     await p.goto(URL + '#anos90'); await espera(p, 500);
     secao('Começo (TV desligada):');
-    ok(await p.locator('.conversor').count() === 1, 'conversor em cima da TV');
-    ok(await apertado(p, '.conversor') === 'false' && await apertado(p, '.botoeira [data-acao=cabo]') === 'false', 'começa na TV aberta');
+    ok(await p.locator('.conversor').count() === 1, 'conversor (enfeite com visor) em cima da TV');
+    ok(await apertado(p, '.botoeira [data-acao=cabo]') === 'false', 'começa na TV aberta');
     ok(await visor(p) === '', 'visor do conversor apagado com a TV desligada');
     await p.click('.botoeira [data-acao=cabo]'); await espera(p);
     ok((await p.textContent('#aviso')).includes('aperte ⏻'), 'CABO com a TV desligada avisa para ligar');
@@ -46,10 +46,10 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
     await p.click('.botoeira [data-acao=liga]'); await espera(p, 700);
     ok(idsDe(0, '02').includes(await ultimo(p)), 'liga na TV aberta (canal 02)');
     ok(/^\d\d:\d\d$/.test(await visor(p)), 'na TV aberta o visor do conversor mostra o relógio');
-    await p.click('.conversor'); await espera(p);
-    ok(idsDe(0, '40').includes(await ultimo(p)), 'tocar no conversor vai para a TV a cabo (canal 40)');
+    await p.click('.botoeira [data-acao=cabo]'); await espera(p);
+    ok(idsDe(0, '40').includes(await ultimo(p)), 'botão CABO vai para a TV a cabo (canal 40)');
     ok(await visor(p) === '40', 'visor do conversor mostra 40');
-    ok(await apertado(p, '.conversor') === 'true' && await apertado(p, '.botoeira [data-acao=cabo]') === 'true', 'conversor e botão CABO ficam acesos');
+    ok(await p.evaluate(() => document.querySelector('.conversor').classList.contains('ativo')) && await apertado(p, '.botoeira [data-acao=cabo]') === 'true', 'conversor acende e o botão CABO fica marcado');
     ok((await p.getAttribute('.osd-canal', 'class')).includes('cabo'), 'letreiro da TV ganha a marca CABO');
     ok((await p.textContent('.osd-nome')).startsWith('CABO 40'), 'informação diz "CABO 40"');
 
@@ -77,7 +77,7 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
     await p.keyboard.press('5'); await p.keyboard.press('0'); await espera(p);
     ok(idsDe(0, '50').includes(await ultimo(p)), 'digitar 5 0 vai para o Cartoon Network');
     await p.keyboard.press('0'); await p.keyboard.press('7'); await espera(p);
-    ok(idsDe(0, '07').includes(await ultimo(p)) && await apertado(p, '.conversor') === 'false', 'digitar 0 7 sai do cabo e vai para a Record');
+    ok(idsDe(0, '07').includes(await ultimo(p)) && await apertado(p, '.botoeira [data-acao=cabo]') === 'false', 'digitar 0 7 sai do cabo e vai para a Record');
     await p.keyboard.press('ArrowUp'); await espera(p);
     ok(idsDe(0, '09').includes(await ultimo(p)), 'e CH+ continua na TV aberta (09)');
     await p.keyboard.press('6'); await p.keyboard.press('0'); await espera(p);
@@ -104,9 +104,9 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
     const vistos = await p.evaluate(() => __yt.loads.map((l) => l.videoId));
     ok(vistos.every((id) => kids90.has(id)), 'no Kids só passa o que é Kids');
     ok(vistos.some((id) => kidsCabo.has(id)), 'e entram os desenhos dos canais de cabo');
-    ok(await apertado(p, '.conversor') === 'false', 'no Kids o conversor não marca faixa');
+    ok(await apertado(p, '.botoeira [data-acao=cabo]') === 'false' && !(await p.evaluate(() => document.querySelector('.conversor').classList.contains('ativo'))), 'no Kids nenhuma faixa fica marcada');
     await p.click('.botoeira [data-acao=cabo]'); await espera(p);
-    ok((await p.textContent('#dockModo')) === 'Ao Vivo' && await apertado(p, '.conversor') === 'true', 'CABO no modo Kids volta para o Ao Vivo, na TV a cabo');
+    ok((await p.textContent('#dockModo')) === 'Ao Vivo' && await apertado(p, '.botoeira [data-acao=cabo]') === 'true', 'CABO no modo Kids volta para o Ao Vivo, na TV a cabo');
 
     secao('Memória:');
     await p.reload(); await espera(p, 600);
@@ -114,13 +114,13 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
     await p.keyboard.press('Enter'); await espera(p, 700);
     ok(idsDe(0, '53').includes(await ultimo(p)), 'depois de recarregar, liga no canal de cabo onde parou');
     await p.click('#seletor [data-tv=anos2000]'); await espera(p, 800);
-    ok(await apertado(p, '.conversor') === 'false', 'a TV dos 2000 tem a própria memória (começa na aberta)');
-    await p.click('.conversor'); await espera(p);
-    ok(idsDe(1, '40').includes(await ultimo(p)), 'TV dos 2000: conversor leva ao Telecine dos anos 2000');
+    ok(await apertado(p, '.botoeira [data-acao=cabo]') === 'false', 'a TV dos 2000 tem a própria memória (começa na aberta)');
+    await p.click('.botoeira [data-acao=cabo]'); await espera(p);
+    ok(idsDe(1, '40').includes(await ultimo(p)), 'TV dos 2000: CABO leva ao Telecine dos anos 2000');
     await p.keyboard.press('5'); await p.keyboard.press('2'); await espera(p);
     ok((await p.textContent('.osd-canal')).includes('JETIX'), 'canal 52 nos 2000 é o Fox Kids · Jetix');
     await p.click('#seletor [data-tv=anos90]'); await espera(p, 800);
-    ok(await apertado(p, '.conversor') === 'true', 'voltando para os 90, continua no cabo de lá');
+    ok(await apertado(p, '.botoeira [data-acao=cabo]') === 'true', 'voltando para os 90, continua no cabo de lá');
     ok(p.erros.length === 0, 'nenhum erro no console' + (p.erros.length ? ': ' + p.erros.join(' | ') : ''));
     await p.context().close();
 

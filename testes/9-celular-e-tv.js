@@ -90,7 +90,7 @@ const ate = async (p, fn, arg, ms = 6000) => { try { await p.waitForFunction(fn,
     ok(await tv.evaluate(() => document.querySelector('#guiaAbas [data-faixa=aberta]').getAttribute('aria-pressed') === 'true' && document.querySelectorAll('#guiaLista li').length === 8), 'com o guia aberto, CABO no celular troca a aba');
     await toque('[data-acao=guia]');
     await toque('[data-acao=cabo]');
-    ok(await tv.evaluate(() => document.querySelector('.conversor') === null || document.querySelector('.conversor').getAttribute('aria-pressed') === 'false') && await ate(cel, () => /Canal \d/.test(document.querySelector('#status').textContent) && document.querySelector('.ct-cabo').getAttribute('aria-pressed') === 'false'), 'CABO de novo volta para a TV aberta');
+    ok(await tv.evaluate(() => { const c = document.querySelector('.conversor'); return !c || !c.classList.contains('ativo'); }) && await ate(cel, () => /Canal \d/.test(document.querySelector('#status').textContent) && document.querySelector('.ct-cabo').getAttribute('aria-pressed') === 'false'), 'CABO de novo volta para a TV aberta');
     await toque('[data-acao=sleep]');
     ok((await tv.textContent('.osd-canal')).includes('SLEEP 15'), 'S liga o sleep da TV');
     await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]'); await toque('[data-acao=sleep]');

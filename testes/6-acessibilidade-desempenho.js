@@ -26,9 +26,9 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
       await p.click('.dock [data-acao=modos]'); await p.waitForTimeout(200); await rodar(`${era} menu de modos`); await p.keyboard.press('Escape');
       await p.keyboard.press('g'); await p.waitForTimeout(200); await rodar(`${era} guia`); await p.keyboard.press('Escape');
       await p.click('[data-acao=painel]'); await p.waitForTimeout(200); await rodar(`${era} meus vídeos`); await p.keyboard.press('Escape');
-      await p.click('.conversor'); await p.waitForTimeout(400); await rodar(`${era} TV a cabo`);
+      await p.click('.botoeira [data-acao=cabo]'); await p.waitForTimeout(400); await rodar(`${era} TV a cabo`);
       await p.keyboard.press('g'); await p.waitForTimeout(200); await rodar(`${era} guia na aba TV a cabo`); await p.keyboard.press('Escape');
-      await p.click('.conversor'); await p.waitForTimeout(300);
+      await p.click('.botoeira [data-acao=cabo]'); await p.waitForTimeout(300);
       await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(200);
     }
     for (const [nome, url] of [['controle do celular', 'controle.html'], ['modo TV', 'index.html?modo=tv']]) {

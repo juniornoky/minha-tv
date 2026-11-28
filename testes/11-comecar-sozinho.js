@@ -1,7 +1,7 @@
 // Teste 11: o vídeo começa sozinho ao ligar e ao trocar de canal, sem apertar play.
 // Simula os dois tipos de navegador: o que deixa começar com som (computador, Android) e o que
 // só deixa começar SEM som até o primeiro toque (iPhone/Safari): opção bloqueiaSom do YouTube falso.
-const { servidor, navegador, pagina, placar } = require('./util');
+const { servidor, navegador, pagina, placar, brokerLocal, devices } = require('./util');
 const { ok, secao, fim } = placar('COMEÇAR SOZINHO');
 const PORTA = 8784, URL = `http://localhost:${PORTA}/`;
 const cfg = (c) => `window.__ytConfig = ${JSON.stringify(c)};`;
@@ -111,6 +111,71 @@ const estado = (p) => p.evaluate(() => ({ s: window.__player ? __player.getPlaye
     ok(!e.mudo && !e.aviso && e.s === 1, 'OK do controle da TV liga o som');
     ok(p.erros.length === 0, 'nenhum erro no console');
     await p.context().close();
+
+    secao('As duas TVs e o canal de cabo começam sozinhos, com som:');
+    p = await pagina(b);
+    await p.goto(URL + '#anos2000'); await p.waitForTimeout(1300);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(500);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && !e.aviso && await p.evaluate(() => __yt.vol) === 60, 'TV dos anos 2000: liga e começa sozinha, com som (volume 60)');
+    await p.click('.botoeira [data-acao=cabo]'); await p.waitForTimeout(500);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && !e.aviso, 'TV a cabo: começa sozinha, com som');
+    await p.reload(); await p.waitForTimeout(1300);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(500);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && (await p.textContent('.osd-nome')).startsWith('CABO 40'), 'depois de recarregar, liga direto no canal de cabo onde parou, com som');
+    await p.context().close();
+
+    secao('Toques seguidos no início:');
+    p = await pagina(b);
+    await p.goto(URL); await p.waitForTimeout(1300);
+    await p.click('.botoeira [data-acao=liga]'); await p.click('.botoeira [data-acao=liga]'); await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(600);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && await p.locator('iframe').count() === 1, 'liga, desliga e liga rápido: termina ligada, tocando, com 1 player só');
+    await p.click('#seletor [data-tv=anos2000]'); await p.waitForTimeout(2500);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && await p.locator('.tv2000.ligada').count() === 1, 'trocar de TV logo depois de ligar: a outra TV já começa sozinha');
+    await p.context().close();
+    p = await pagina(b);
+    await p.goto(URL); await p.waitForTimeout(80);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(1500);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo && !e.aviso, 'ligar no instante em que a página abre (antes do player ficar pronto) também começa sozinho');
+    await p.context().close();
+
+    secao('Modo Kids no iPhone:');
+    p = await pagina(b, { antes: cfg({ bloqueiaSom: true }) });
+    await p.goto(URL); await p.waitForTimeout(1300);
+    await p.click('.dock [data-acao=modos]'); await p.waitForTimeout(200); await p.click('#listaModos [data-modo=kids]'); await p.waitForTimeout(700);
+    e = await estado(p);
+    ok(e.s === 1 && !e.mudo, 'escolher o Kids liga a TV e o desenho começa sozinho, com som');
+    await p.context().close();
+
+    secao('Ligar pelo celular (controle remoto):');
+    const mq = await brokerLocal(PORTA + 2);
+    for (const [nome, conf, comSom] of [['computador / Android', {}, true], ['TV que só deixa sem som', { bloqueiaSom: true }, false]]) {
+      const tv = await pagina(b, { antes: cfg(conf), servidores: [mq.url], contexto: { viewport: { width: 1280, height: 720 } } });
+      await tv.goto(URL + 'tv/'); await tv.waitForFunction(() => /^\d{4}$/.test(document.querySelector('#tvCodigo').textContent.trim()), null, { timeout: 15000 });
+      const cod = (await tv.textContent('#tvCodigo')).trim();
+      const cel = await pagina(b, { servidores: [mq.url], contexto: { ...devices['iPhone 13'] } });
+      await cel.goto(URL + 'controle.html?c=' + cod);
+      await cel.waitForFunction(() => /desligada/.test(document.querySelector('#status').textContent), null, { timeout: 15000 });
+      await cel.tap('[data-acao=liga]'); await tv.waitForTimeout(comSom ? 800 : 3300);
+      e = await estado(tv);
+      if (comSom) ok(e.s === 1 && !e.mudo && !e.aviso, `${nome}: ⏻ no celular liga a TV e o vídeo começa sozinho, com som`);
+      else {
+        ok(e.s === 1 && e.mudo && e.aviso, `${nome}: ⏻ no celular liga a TV e o vídeo começa sozinho, sem som, com o aviso na TV`);
+        await cel.waitForTimeout(600);
+        ok(/sem som/.test(await cel.textContent('#status')), 'o celular avisa que a TV está sem som → ' + (await cel.textContent('#status')).slice(-40));
+        await tv.keyboard.press('Enter'); await tv.waitForTimeout(400);
+        e = await estado(tv);
+        ok(!e.mudo && !e.aviso, 'um OK no controle da própria TV liga o som');
+      }
+      ok(tv.erros.length === 0 && cel.erros.length === 0, `${nome}: nenhum erro no console`);
+      await tv.context().close(); await cel.context().close();
+    }
+    await mq.fechar();
 
     secao('YouTube fora do ar:');
     p = await pagina(b, { semYouTube: true });

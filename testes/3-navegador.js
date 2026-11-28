@@ -40,13 +40,14 @@ const doCanal = (p, tv, num) => p.evaluate(([tv, num]) => window.MINHA_TV.tvs[tv
     await p.keyboard.press('7'); await p.waitForTimeout(1600);
     ok((await doCanal(p, 0, '07')).includes(await ultimo(p)), 'digitar só 7 e esperar vai para o 07');
 
-    secao('Botões giratórios e botões da TV:');
+    secao('Botões giratórios da TV (indicadores):');
     const giro = () => p.evaluate(() => getComputedStyle(document.querySelector('[data-knob=canal] .ponteiro')).getPropertyValue('--giro'));
-    const g1 = await giro(); await p.click('[data-knob=canal] .meia.mais'); await p.waitForTimeout(400);
-    ok(g1 !== await giro(), 'botão giratório de canal gira ao trocar');
-    ok((await doCanal(p, 0, '09')).includes(await ultimo(p)), 'metade direita do botão giratório = canal +');
-    await p.click('[data-knob=canal] .meia.menos'); await p.waitForTimeout(400);
-    ok((await doCanal(p, 0, '07')).includes(await ultimo(p)), 'metade esquerda do botão giratório = canal −');
+    const g1 = await giro(); await p.click('.botoeira [data-acao="canal+"]'); await p.waitForTimeout(400);
+    ok(g1 !== await giro() && (await doCanal(p, 0, '09')).includes(await ultimo(p)), 'o botão giratório de canal desenhado na TV gira junto com o CH +');
+    ok(await p.evaluate(() => document.querySelectorAll('.tv .col-botoes button, .tv .conversor button').length === 0 && document.querySelector('.conversor').tagName === 'DIV'),
+      'botões giratórios, ⏻ e conversor desenhados na TV são enfeite (sem botão repetido)');
+    await p.click('.botoeira [data-acao="canal-"]'); await p.waitForTimeout(400);
+    ok((await doCanal(p, 0, '07')).includes(await ultimo(p)), 'CH − volta para o 07');
     await p.keyboard.press('0'); await p.keyboard.press('5'); await p.waitForTimeout(400);
     ok((await doCanal(p, 0, '05')).includes(await ultimo(p)), 'números do teclado (0 5) vão para o canal 05');
     await p.click('.botoeira [data-acao=mudo]');

@@ -12,6 +12,7 @@ const TESTES = [
   ['9-celular-e-tv.js', 'Celular como controle e modo TV'],
   ['10-tv-a-cabo.js', 'TV a cabo (conversor, faixas, guia, Kids, memória)'],
   ['11-comecar-sozinho.js', 'Começar sozinho ao ligar e trocar de canal (com e sem som)'],
+  ['13-estabilidade.js', 'Estabilidade (botões repetidos, todos os botões, teste do macaco, memória, toques rápidos)'],
   ['12-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
 ];
 // atrás de um proxy (HTTPS_PROXY), o fetch do Node só usa o proxy com esta variável

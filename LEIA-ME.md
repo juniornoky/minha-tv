@@ -32,7 +32,8 @@ O botão no topo troca de TV: a que estava na tela é desligada e removida, e a 
 | 71 | ESPN Brasil | ESPN Brasil |
 | 80 | GloboNews | GloboNews |
 
-Para passar da TV aberta para a TV a cabo, toque no **conversor** em cima da TV (a caixinha com o visor) ou no botão **CABO**.
+Para passar da TV aberta para a TV a cabo, toque no botão **CABO** (na barra embaixo da TV). O **conversor** em cima da TV
+(a caixinha com o visor) mostra o número do canal de cabo.
 Canal ▲▼ anda dentro da faixa em que você está, e o CABO volta sempre para o último canal que você viu em cada faixa.
 Os números (ex.: `5` `0`) vão direto para qualquer canal, aberto ou de cabo. O guia tem uma aba para cada faixa.
 
@@ -50,6 +51,8 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
 
 ## O que mais tem
 - **TV desenhada em CSS** (sem imagens): vermelha e branca nos anos 90, prata e preta nos anos 2000, com antenas, pés cromados e botões giratórios de canal e volume.
+  Os botões desenhados na TV são enfeite e indicador (giram e acendem junto); os botões de verdade ficam todos na barra embaixo da TV,
+  um para cada função, sem repetição: ⏻, CH −/+, CABO, VOL −/+ e mudo.
 - **Conversor da TV a cabo** em cima da TV: visor vermelho nos 90 e azul nos 2000, com o número do canal de cabo (na TV aberta ele mostra o relógio, como os aparelhos da época).
 - **Sleep:** a TV desliga sozinha depois de 15, 30, 60 ou 90 minutos (tecla `S` ou botão S do controle).
 - **Chiado** ao trocar de canal (som e imagem gerados na hora), letreiro verde nos 90 e azul nos 2000, filtro de TV de tubo.
@@ -142,13 +145,14 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 12 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 13 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
 (usando um servidor de mensagens local no lugar do público), a TV a cabo (conversor, faixas, guia com abas, Kids, memória),
-o vídeo começando sozinho (em navegador que deixa começar com som e em navegador que só deixa sem som, como o iPhone)
-e, por último, a conferência de **todos os vídeos no YouTube de verdade** (precisa de internet; sem internet ele é pulado).
+o vídeo começando sozinho (em navegador que deixa começar com som e em navegador que só deixa sem som, como o iPhone),
+a estabilidade (nenhum botão repetido, todos os botões em todos os estados, um "teste do macaco" com 800 toques aleatórios,
+memória do navegador bloqueada ou cheia, toques rápidos seguidos) e, por último, a conferência de **todos os vídeos no YouTube de verdade** (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
 ```
@@ -157,5 +161,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-Nos grupos 3 a 11 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
+Nos grupos 3 a 11 e no 13 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
 no navegador, o `verificar.html` faz a mesma conferência.

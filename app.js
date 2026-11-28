@@ -227,10 +227,9 @@
   function htmlTV(tv) {
     return `
       <div class="antenas" aria-hidden="true"><i class="ant esq"></i><i class="ant dir"></i><b class="domo"></b></div>
-      ${temCabo() ? `<button type="button" class="conversor" data-acao="cabo" aria-pressed="false" aria-label="CABO: conversor da TV a cabo, troca entre TV aberta e TV a cabo">
-        <span class="cv-visor" aria-hidden="true"><span class="cv-txt"></span></span>
-        <span class="cv-marca" aria-hidden="true">CABO</span><span class="cv-luz" aria-hidden="true"></span>
-      </button>` : ''}
+      ${temCabo() ? `<div class="conversor" aria-hidden="true">
+        <span class="cv-visor"><span class="cv-txt"></span></span><span class="cv-marca">CABO</span><span class="cv-luz"></span>
+      </div>` : ''}
       <div class="corpo">
         <div class="frente">
           <div class="col-tela">
@@ -238,22 +237,14 @@
             <div class="aro">${telaHTML(era === 'anos90' ? 'Aperte ⏻ para ligar a TV' : 'Aperte ⏻ para ligar')}</div>
             <span class="logo">${escHtml(tv.marca)}</span>
           </div>
-          <div class="col-botoes">
-            <div class="knob" data-knob="canal"><i class="ponteiro"></i>
-              <button type="button" class="meia menos" data-acao="canal-" aria-label="Canal anterior"></button>
-              <button type="button" class="meia mais" data-acao="canal+" aria-label="Próximo canal"></button>
-            </div>
+          <!-- botões desenhados da TV: só enfeite e indicador (giram e acendem); os botões de verdade ficam na barra embaixo -->
+          <div class="col-botoes" aria-hidden="true">
+            <div class="knob" data-knob="canal"><i class="ponteiro"></i></div>
             <span class="knob-rotulo">− CANAL +</span>
-            <div class="knob" data-knob="volume"><i class="ponteiro"></i>
-              <button type="button" class="meia menos" data-acao="vol-" aria-label="Diminuir volume"></button>
-              <button type="button" class="meia mais" data-acao="vol+" aria-label="Aumentar volume"></button>
-            </div>
+            <div class="knob" data-knob="volume"><i class="ponteiro"></i></div>
             <span class="knob-rotulo">− VOLUME +</span>
             <div class="alto-falante"></div>
-            <div class="liga-linha">
-              <button type="button" class="bt-power" data-acao="liga" aria-label="Liga e desliga">⏻</button>
-              <span class="led"></span>
-            </div>
+            <div class="liga-linha"><span class="bt-power">⏻</span><span class="led"></span></div>
           </div>
         </div>
       </div>
@@ -647,19 +638,20 @@
     atualizarKnobs();
     atualizarConversor();
   }
-  // O visor do conversor: número do canal de cabo, ou o relógio (como os aparelhos da época).
+  // O visor do conversor (enfeite): número do canal de cabo, ou o relógio (como os aparelhos da época).
+  // Também marca o botão CABO da barra: é chamada a cada troca de canal (números, guia, CH, CABO).
   function atualizarConversor() {
-    if (!el.cv || !est) return;
+    if (!est) return;
     const c = canais[est.canal];
     const noCabo = !!(c && c.cabo) && !emLista();
-    el.cv.setAttribute('aria-pressed', noCabo ? 'true' : 'false');
+    const bt = $('.botoeira [data-acao=cabo]');
+    if (bt) { bt.hidden = !temCabo(); bt.setAttribute('aria-pressed', noCabo ? 'true' : 'false'); }
+    if (!el.cv) return;
     el.cv.classList.toggle('ativo', ligada && noCabo);
     el.cv.classList.toggle('aceso', ligada);
     const h = new Date();
     const txt = !ligada ? '' : noCabo ? c.num : String(h.getHours()).padStart(2, '0') + ':' + String(h.getMinutes()).padStart(2, '0');
     el.cvTxt.textContent = txt;
-    // o nome lido em voz alta começa com o que está escrito no visor (exigência de acessibilidade)
-    el.cv.setAttribute('aria-label', (txt ? txt + ' ' : '') + 'CABO: conversor da TV a cabo, troca entre TV aberta e TV a cabo');
   }
   setInterval(atualizarConversor, 15000);
   function mostrarInfo(ms) {
@@ -728,8 +720,7 @@
     if (mudo) mudo.setAttribute('aria-pressed', est.mudo ? 'true' : 'false');
     const modo = $('#dockModo');
     if (modo) modo.textContent = modoNome(est.modo);
-    const cabo = $('.botoeira [data-acao=cabo]');
-    if (cabo) { cabo.hidden = !temCabo(); cabo.setAttribute('aria-pressed', !emLista() && faixaDe(canais[est.canal]) === 'cabo' ? 'true' : 'false'); }
+    atualizarConversor();
     const filtro = $('.dock [data-acao=filtro]');
     if (filtro) filtro.setAttribute('aria-pressed', est.filtro ? 'true' : 'false');
     document.body.classList.toggle('tv-ligada', ligada);

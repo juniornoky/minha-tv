@@ -34,8 +34,8 @@ const TELAS = [
         ok(m.controle.x >= 0 && m.controle.r <= w, `${tag}: botões da TV inteiros na largura`);
         ok(m.dock.x >= 0 && m.dock.r <= w, `${tag}: barra de atalhos inteira na largura`);
         const cvLivre = m.cv.y >= m.seletor.b || m.cv.x >= m.seletor.r || m.cv.r <= m.seletor.x;
-        ok(m.cv.x >= 0 && m.cv.r <= w && m.cv.y >= 0 && m.cv.h >= 24 && cvLivre, `${tag}: conversor da TV a cabo visível, sem encostar no seletor (${Math.round(m.cv.w)}×${Math.round(m.cv.h)}px)`);
-        ok(m.boCabo || w < 350, `${tag}: ${m.boCabo ? 'botão CABO na botoeira' : 'tela estreita: CABO pelo conversor em cima da TV'}`);
+        ok(m.cv.x >= 0 && m.cv.r <= w && m.cv.y >= 0 && cvLivre, `${tag}: conversor da TV a cabo visível, sem encostar no seletor`);
+        ok(m.boCabo, `${tag}: botão CABO na barra embaixo da TV (inclusive em tela estreita)`);
         const rolar = m.alturaDoc - h;
         ok(rolar <= h * 0.6, `${tag}: ${rolar > 0 ? 'precisa rolar ' + rolar + 'px para ver tudo' : 'tudo cabe sem rolar'}`);
         await p.screenshot({ path: path.join(SAIDA, `${w}x${h}-${era}.png`) });
