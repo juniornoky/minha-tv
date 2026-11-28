@@ -68,6 +68,54 @@
 
   const tvCfg = (id) => CFG.tvs.find((t) => t.id === id) || CFG.tvs[0];
 
+  /* ---------- formato de cada vídeo (para caber inteiro na tela, sem cortar nada) ---------- */
+  // '4:3' gravação 4:3 · '16:9' vídeo largo · 'janela' quadro 16:9 com imagem 4:3 e faixas dos lados
+  const TIPOS_OK = ['4:3', '16:9', 'janela'];
+  const FORMATOS = {};
+  Object.keys(window.MINHA_TV_FORMATOS || {}).forEach((tipo) => {
+    if (!TIPOS_OK.includes(tipo)) return;
+    [].concat(window.MINHA_TV_FORMATOS[tipo]).join(' ').split(/\s+/).forEach((id) => { if (ID_OK.test(id)) FORMATOS[id] = tipo; });
+  });
+  const formatosAprendidos = MEM.ler('formatos', {});                  // medidos neste navegador (Meus vídeos)
+  Object.keys(formatosAprendidos).forEach((id) => { if (!ID_OK.test(id) || !TIPOS_OK.includes(formatosAprendidos[id])) delete formatosAprendidos[id]; });
+  const formatoDe = (id) => FORMATOS[id] || formatosAprendidos[id] || '';
+  const medindo = {};
+  // Mede um vídeo que não está no formatos.js: o formato do quadro vem do YouTube; se for largo, a capa
+  // mostra se a imagem é 4:3 com faixas pretas dos lados.
+  async function aprenderFormato(id) {
+    if (!ID_OK.test(id) || formatoDe(id) || medindo[id] || location.protocol === 'file:') return;
+    medindo[id] = true;
+    try {
+      const r = await fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + id));
+      if (!r.ok) return;
+      const j = await r.json();
+      const q = j.width / j.height;
+      let tipo = Math.abs(q - 4 / 3) < 0.06 ? '4:3' : '16:9';
+      if (tipo === '16:9' && await temFaixasPretas(id)) tipo = 'janela';
+      formatosAprendidos[id] = tipo; MEM.gravar('formatos', formatosAprendidos);
+      if (atual && atual.video.id === id) encaixar();
+    } catch (e) { /* sem internet: fica no formato padrão */ } finally { delete medindo[id]; }
+  }
+  function temFaixasPretas(id) {
+    return new Promise((ok) => {
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        try {
+          const c = document.createElement('canvas'); c.width = 320; c.height = 180;
+          const x = c.getContext('2d'); x.drawImage(img, 0, 0, 320, 180);
+          const media = (x0, x1) => { const d = x.getImageData(x0, 14, x1 - x0, 152).data; let s = 0, s2 = 0, n = 0;
+            for (let i = 0; i < d.length; i += 16) { const l = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; s += l; s2 += l * l; n++; }
+            const m = s / n; return [m, Math.sqrt(Math.max(0, s2 / n - m * m))]; };
+          const e = media(0, 22), dd = media(298, 320), m = media(96, 224);
+          ok(e[0] < 20 && dd[0] < 20 && e[1] < 12 && dd[1] < 12 && m[0] > Math.max(e[0], dd[0]) + 12);
+        } catch (err) { ok(false); }
+      };
+      img.onerror = () => ok(false);
+      img.src = 'https://i.ytimg.com/vi/' + id + '/mqdefault.jpg';
+    });
+  }
+
   // Canais da TV = vídeos iniciais + meus-videos.json + o que você adicionou, menos os escondidos.
   function canaisDe(tvId) {
     const esc = new Set([...doArquivo.escondidos, ...extras.escondidos]);
@@ -79,7 +127,9 @@
       [...c.videos, ...deArq, ...meus].forEach((v) => {
         if (!v || !v.id || vistos.has(v.id) || esc.has(v.id)) return;
         vistos.add(v.id);
-        videos.push(Object.assign({}, v, { t: v.t || titulos[v.id] || 'Vídeo do YouTube' }));
+        const n = Object.assign({}, v, { t: v.t || titulos[v.id] || 'Vídeo do YouTube' });
+        if (n.d > 0) n.d = duracaoUtil(n.d);
+        videos.push(n);
       });
       return { num: c.num, nome: c.nome, cabo: c.cabo === true, videos };
     });
@@ -93,6 +143,7 @@
   let player = null, playerPronto = false, ligada = false;
   let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
   let mudoAuto = false;      // o navegador não deixou começar COM som: o vídeo começa sem som até o próximo toque
+  let pausouEm = 0;          // quando o vídeo parou sozinho (celular pausou, aba escondida): TV ao vivo não pausa
   let atual = null;          // o que está passando
   let ultimoFim = null;      // proteção contra repetir um vídeo que acabou de terminar
   let timers = {};
@@ -141,7 +192,12 @@
     if (c) est.ultimo[faixaDe(c)] = c.num;   // lembra o último canal de cada faixa
     MEM.gravar('estado:' + era, est);
   };
-  const duracoesTodas = () => Object.assign({}, doArquivo.duracoes, duracoes);
+  // Cada vídeo é cortado um pouco antes do fim (como a TV cortando para o próximo programa): assim a tela
+  // de "mais vídeos" do YouTube nunca aparece. Vinheta curta perde menos de 1 s; gravação longa, 20 s.
+  const corteFim = (d) => (d <= 25 ? 0.6 : d <= 90 ? 3 : d <= 300 ? 10 : 20);
+  const duracaoUtil = (d) => Math.max(1, Math.round(d - corteFim(d)));
+  const duracoesBrutas = () => Object.assign({}, doArquivo.duracoes, duracoes);
+  const duracoesTodas = () => { const r = {}, b = duracoesBrutas(); Object.keys(b).forEach((id) => { r[id] = duracaoUtil(b[id]); }); return r; };
 
   /* ---------- sons feitos na hora (sem arquivos) ---------- */
   const som = (() => {
@@ -216,7 +272,7 @@
           <div class="osd-msg"></div>
         </div>
         <div class="desligada">${msgDesligada}</div>
-        <button type="button" class="toque">▶ Toque para assistir</button>
+        <button type="button" class="toque"><b>SEM SINAL</b><small>${MODO_TV ? 'Aperte OK para sintonizar' : 'Toque na tela para sintonizar'}</small></button>
         <button type="button" class="som-off" hidden>🔇 ${MODO_TV ? 'Aperte OK para ligar o som' : 'Toque para ligar o som'}</button>
         <div class="vidro"></div>
         <button type="button" class="sair-cinema" data-acao="tela">Sair da tela cheia</button>
@@ -266,7 +322,10 @@
       toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec),
       cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec), somOff: $('.som-off', sec)
     };
-    el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} });
+    el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} vigiarToque(1); });
+    encaixar();
+    if (window.ResizeObserver) new ResizeObserver(() => encaixar()).observe(el.tela);
+    else window.addEventListener('resize', () => encaixar());
     sec.classList.toggle('filtro', !!est.filtro);
     atualizarKnobs();
     atualizarBotoes();
@@ -373,7 +432,8 @@
     chiar(false);
     if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
     el.tv.classList.remove('ligada', 'precisa-toque');
-    el.tela.classList.remove('precisa-toque');
+    el.tela.classList.remove('precisa-toque', 'pausado', 'sinal-fraco', 'corte');
+    pausouEm = 0;
     [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
     mensagem('');
     atual = null;
@@ -439,14 +499,17 @@
 
   function sintonizar(fim) {
     if (!ligada) return;
-    clearTimeout(timers.toque);
-    el.tela.classList.remove('precisa-toque');
-    mostrarCanal();
-    chiar(true);
+    const automatico = fim === true;       // acabou um programa e entra o próximo, sem ninguém mexer
+    clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco);
+    el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
+    pausouEm = 0;
+    if (automatico) { el.tela.classList.add('corte'); chiar(false); }   // como na TV: um corte rápido para o preto
+    else { el.tela.classList.remove('corte'); mostrarCanal(); chiar(true); }
     mensagem('');
     const esc = escolher(fim === true);
     if (!esc || esc.vazio) {
       atual = null;
+      el.tela.classList.remove('corte'); chiar(true);
       if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
       mensagem(esc && esc.vazio ? 'SEM SINAL\n' + esc.vazio + ' Marque vídeos em “Meus vídeos”.' : 'SEM SINAL\nNenhum vídeo neste canal. Adicione em “Meus vídeos”.');
       return;
@@ -455,7 +518,10 @@
     const d = duracoesTodas()[esc.video.id];
     if (d && inicio > d - 3) inicio = 0;
     atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false };
+    encaixar();
+    aprenderFormato(esc.video.id);
     if (semYT) { // sem YouTube: mostra o canal e o programa, com chiado mudo
+      el.tela.classList.remove('corte'); chiar(true);
       som.chiado(false);
       mostrarInfo(-1);
       mensagem('SEM SINAL DO YOUTUBE\nNesta prévia o vídeo não toca');
@@ -467,7 +533,8 @@
     if (emToque()) { try { player.playVideo(); } catch (e) {} }   // o navegador repassa o toque ao YouTube
     nomearQuadro();
     aplicarVolume();
-    mostrarInfo(4000);
+    if (!automatico) mostrarInfo(4000);
+    else if (!esc.video.intervalo) mostrarInfo(3000);   // comercial entra sem letreiro, como na TV
     vigiarToque(0);
     publicarEstado();
   }
@@ -514,18 +581,65 @@
     const S = YT.PlayerState;
     if (e.data === S.PLAYING) {
       if (atual) atual.tocando = true;
-      el.tela.classList.remove('precisa-toque');
+      clearTimeout(timers.fraco);
+      el.tela.classList.remove('precisa-toque', 'corte', 'sinal-fraco', 'pausado');
+      pausouEm = 0; clearTimeout(timers.retoma);
       chiar(false);
       mostrarSemSom();
       aprender();
+      vigiarFim();
     } else if (e.data === S.ENDED) {
-      aprender();
-      if (atual) ultimoFim = { id: atual.video.id, quando: Date.now() };
-      if (emLista()) posLista[est.modo] = (posLista[est.modo] || 0) + 1;
-      sintonizar(true); // o modo decide o próximo
+      fimDoVideo();
+    } else if (e.data === S.BUFFERING && atual && atual.tocando) {
+      // a internet engasgou no meio do programa: em vez da bolinha do YouTube, "sinal fraco" (chiado sem som)
+      clearTimeout(timers.fraco);
+      timers.fraco = setTimeout(() => { if (ligada && el.tela) { el.tela.classList.add('sinal-fraco'); if (!chiadoRAF) desenharChiado(); } }, 500);
     } else if (e.data === S.PAUSED && atual && atual.tocando) {
-      // pausou clicando no vídeo: deixa pausado, como um videocassete
+      // TV não tem pausa: algo pausou o vídeo (o celular, a aba escondida): cobre a tela e volta a tocar
+      if (!pausouEm) pausouEm = Date.now();
+      el.tela.classList.add('pausado');
+      if (!chiadoRAF) desenharChiado();
+      if (document.visibilityState !== 'hidden') retomar();
     }
+  }
+
+  // Volta a tocar depois de uma pausa que ninguém pediu. No Ao Vivo, depois de mais de 4 s parado,
+  // sintoniza de novo: a programação andou enquanto o vídeo estava parado, como numa transmissão de verdade.
+  function retomar() {
+    if (!ligada || !player || !atual) return;
+    const parado = pausouEm ? Date.now() - pausouEm : 0;
+    pausouEm = 0;
+    if (est.modo === 'aovivo' && parado > 4000) { el.tela.classList.remove('pausado'); sintonizar(); return; }
+    try { player.playVideo(); } catch (e) {}
+    clearTimeout(timers.retoma);
+    timers.retoma = setTimeout(() => {   // não voltou a tocar (o navegador não deixou): mensagem de "sem sinal"
+      let s = -1; try { s = player.getPlayerState(); } catch (e) {}
+      if (ligada && s !== 1 && el.tela.classList.contains('pausado')) el.tela.classList.add('precisa-toque');
+    }, 2500);
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || !ligada || !player || !atual || !atual.tocando) return;
+    let s = -1; try { s = player.getPlayerState(); } catch (e) {}
+    if (s !== 1 && s !== 3) { if (!pausouEm) pausouEm = Date.now() - 5000; retomar(); }
+  });
+
+  // Corta o vídeo pouco antes do fim e passa para o próximo programa (o modo decide qual).
+  function vigiarFim() {
+    clearInterval(timers.fim);
+    timers.fim = setInterval(() => {
+      if (!ligada || !player || !atual || !atual.tocando) return;
+      let t = 0, d = 0;
+      try { t = player.getCurrentTime(); d = player.getDuration(); } catch (e) { return; }
+      if (d > 0 && t >= d - corteFim(d)) fimDoVideo();
+    }, 300);
+  }
+  function fimDoVideo() {
+    if (!ligada || !atual) return;
+    clearInterval(timers.fim);
+    aprender();
+    ultimoFim = { id: atual.video.id, quando: Date.now() };
+    if (emLista()) posLista[est.modo] = (posLista[est.modo] || 0) + 1;
+    sintonizar(true);
   }
 
   // Guarda a duração e o título reais, para a grade ficar certinha.
@@ -639,6 +753,29 @@
     atualizarConversor();
   }
   // O visor do conversor (enfeite): número do canal de cabo, ou o relógio (como os aparelhos da época).
+  // Encaixa o vídeo na tela como o modo "sem corte" das TVs boas: a imagem inteira cabe na tela, sem cortar nada
+  // (gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa preta em cima e embaixo; as faixas laterais
+  // de um vídeo "janela" ficam fora). O player tem a largura exata do vídeo e uma folga vazia em cima e embaixo,
+  // escondida: é lá que o YouTube desenha o título, os botões e o logo.
+  function encaixar() {
+    if (!el.tela) return;
+    const W = el.tela.offsetWidth, H = el.tela.offsetHeight;          // tamanho real (sem a animação de entrada)
+    if (!W || !H) return;
+    const tipo = atual ? formatoDe(atual.video.id) : '';
+    const quadro = tipo === '4:3' ? 4 / 3 : 16 / 9;                    // o que o YouTube guarda
+    const imagem = tipo === '16:9' ? 16 / 9 : 4 / 3;                   // a imagem de verdade, sem faixas
+    const h = Math.min(H, W / imagem);                                  // altura da imagem: cabe inteira na tela
+    const w = h * quadro;
+    const folga = Math.max(Math.round(h / 2), 90);
+    const s = el.tela.style;
+    s.setProperty('--yt-w', Math.round(w) + 'px');
+    s.setProperty('--yt-h', Math.round(h + 2 * folga) + 'px');
+    s.setProperty('--yt-l', Math.round((W - w) / 2) + 'px');
+    s.setProperty('--yt-t', Math.round((H - h) / 2 - folga) + 'px');
+    s.setProperty('--yt-recorte', 'inset(' + folga + 'px 0)');
+    el.tela.dataset.formato = tipo || 'desconhecido';
+  }
+
   // Também marca o botão CABO da barra: é chamada a cada troca de canal (números, guia, CH, CABO).
   function atualizarConversor() {
     if (!est) return;
@@ -693,7 +830,8 @@
     const img = ctx.createImageData(c.width, c.height), d = img.data;
     const azul = era === 'anos2000';
     const passo = () => {
-      if (!el.tela || !el.tela.classList.contains('chiando') || el.chiado !== c) { chiadoRAF = 0; return; }
+      const t = el.tela;
+      if (!t || !(t.classList.contains('chiando') || t.classList.contains('sinal-fraco') || t.classList.contains('pausado')) || el.chiado !== c) { chiadoRAF = 0; return; }
       for (let i = 0; i < d.length; i += 4) {
         const v = (Math.random() * 255) | 0;
         d[i] = azul ? v * 0.75 : v; d[i + 1] = azul ? v * 0.85 : v; d[i + 2] = v; d[i + 3] = 255;
@@ -978,7 +1116,7 @@
   }
 
   function textoBackup() {
-    return JSON.stringify({ versao: 1, adicionados: extras.adicionados, escondidos: extras.escondidos, duracoes: duracoesTodas() }, null, 2);
+    return JSON.stringify({ versao: 1, adicionados: extras.adicionados, escondidos: extras.escondidos, duracoes: duracoesBrutas() }, null, 2);
   }
   $('#pBaixar').addEventListener('click', () => {
     try {

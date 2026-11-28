@@ -59,6 +59,14 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
 - **Guia** com o que passa agora e depois em cada emissora.
 - **Meus vídeos:** cole links do YouTube e escolha a TV, a emissora, os dias, o horário (das __h até __h) e se é Kids, Música ou intervalo. Dá também para esconder vídeos que vieram prontos.
 - Se um vídeo sair do YouTube, a TV pula para o próximo sozinha.
+- **Cara de TV, sem cara de YouTube:** o vídeo não recebe toques (não dá para pausar, como na TV ao vivo; se o celular
+  pausar sozinho, ele volta a tocar e, no Ao Vivo, volta no ponto em que o programa estaria). Cada vídeo é **cortado um pouco
+  antes do fim** e entra o próximo programa, então a tela de "mais vídeos" do YouTube nunca aparece. A troca automática de
+  programa é um corte seco para o preto; o chiado fica para quando você troca de canal; internet engasgada vira "sinal fraco".
+- **A imagem inteira, sem cortar nada:** o arquivo `formatos.js` diz o formato de cada vídeo (4:3, 16:9 ou "janela" = vídeo
+  16:9 que é uma gravação 4:3 com faixas pretas dos lados). Gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa
+  preta em cima e embaixo; as faixas laterais da "janela" ficam fora. O título e o logo do YouTube ficam numa faixa escondida
+  em cima e embaixo do vídeo. Vídeo que não está no `formatos.js` (como os de "Meus vídeos") é medido sozinho.
 - **Começa sozinho:** ao ligar a TV e ao trocar de canal o vídeo começa sem precisar apertar play. Alguns navegadores
   (principalmente iPhone/Safari) só deixam um vídeo começar **com som** depois de um toque; nesse caso ele começa **sem som**
   e aparece **"🔇 Toque para ligar o som"**. Um toque em qualquer botão (ou no aviso) liga o som, e daí em diante tudo começa com som.
@@ -132,6 +140,7 @@ Tudo fica no `catalogo.js`:
 | `app.js` | o funcionamento (player, troca de TV, guia, meus vídeos) |
 | `grade.js` | a grade ao vivo por dia e hora |
 | `catalogo.js` | as duas TVs, as emissoras e os vídeos com dia e horário |
+| `formatos.js` | o formato de cada vídeo (4:3, 16:9 ou janela), para a imagem caber inteira |
 | `FONTES.md` | a lista dos vídeos iniciais com os links do YouTube |
 | `verificar.html` | confere quais vídeos saíram do YouTube |
 | `controle.html` | o controle remoto no celular |
@@ -145,14 +154,16 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 13 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 14 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
 (usando um servidor de mensagens local no lugar do público), a TV a cabo (conversor, faixas, guia com abas, Kids, memória),
 o vídeo começando sozinho (em navegador que deixa começar com som e em navegador que só deixa sem som, como o iPhone),
 a estabilidade (nenhum botão repetido, todos os botões em todos os estados, um "teste do macaco" com 800 toques aleatórios,
-memória do navegador bloqueada ou cheia, toques rápidos seguidos) e, por último, a conferência de **todos os vídeos no YouTube de verdade** (precisa de internet; sem internet ele é pulado).
+memória do navegador bloqueada ou cheia, toques rápidos seguidos), a "cara de TV" (imagem inteira em cada formato e
+tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive se o `formatos.js` bate com o formato
+de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
 ```
@@ -161,5 +172,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-Nos grupos 3 a 11 e no 13 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
+Nos grupos 3 a 11, 13 e 14 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
 no navegador, o `verificar.html` faz a mesma conferência.

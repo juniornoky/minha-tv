@@ -7,7 +7,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falha
 
 (async () => {
   console.log('Sintaxe JavaScript:');
-  for (const f of ['catalogo.js', 'grade.js', 'app.js', 'conexao.js']) {
+  for (const f of ['catalogo.js', 'formatos.js', 'grade.js', 'app.js', 'conexao.js']) {
     try { new vm.Script(ler(f), { filename: f }); ok(true, f); } catch (e) { ok(false, f + ': ' + e.message); }
   }
 
@@ -17,7 +17,7 @@ const ok = (c, m) => { console.log((c ? '  ✓ ' : '  ✗ ') + m); if (!c) falha
     languageOptions: { ecmaVersion: 2022, sourceType: 'script', globals: { ...globals.browser, YT: 'readonly', module: 'readonly', Conexao: 'readonly', qrcode: 'readonly' } },
     rules: { 'no-unused-vars': ['error', { args: 'none', caughtErrors: 'none' }], 'no-empty': ['error', { allowEmptyCatch: true }], eqeqeq: ['error', 'smart'], 'no-implicit-globals': 'error' }
   }] });
-  const res = await eslint.lintFiles(['catalogo.js', 'grade.js', 'app.js', 'conexao.js']);
+  const res = await eslint.lintFiles(['catalogo.js', 'formatos.js', 'grade.js', 'app.js', 'conexao.js']);
   for (const r of res) {
     const msgs = r.messages.filter((m) => m.severity === 2);
     ok(!msgs.length, path.basename(r.filePath) + (msgs.length ? ': ' + msgs.map((m) => `linha ${m.line}: ${m.message} (${m.ruleId})`).join(' | ') : ''));

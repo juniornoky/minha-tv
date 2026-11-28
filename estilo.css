@@ -80,6 +80,21 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 /* ---------- elementos comuns da tela ---------- */
 .tela { position: relative; aspect-ratio: 4 / 3; overflow: hidden; background: #000; isolation: isolate; }
 .tela > iframe, .tela > .ponto-player { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; z-index: 1; }
+/* O vídeo cabe INTEIRO na tela, sem cortar nada (o app.js calcula pelo formato de cada vídeo): o player tem a largura
+   exata do vídeo e uma folga vazia em cima e embaixo, recortada — é lá que o YouTube desenha o título, os botões
+   e o logo. O vídeo também não recebe toques: nada de menu, título ou pausa do YouTube. */
+.tela > iframe {
+  inset: auto; left: var(--yt-l, 0); top: var(--yt-t, 0); width: var(--yt-w, 100%); height: var(--yt-h, 100%);
+  clip-path: var(--yt-recorte, none); pointer-events: none;
+}
+/* troca automática de programa: corte seco para o preto até o próximo começar */
+.tela.corte::before { content: ''; position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
+/* internet engasgou no meio do programa: "sinal fraco" em vez da bolinha do YouTube */
+.tela.sinal-fraco .chiado { opacity: .6; }
+.tela.pausado .chiado { opacity: 1; }   /* algo pausou o vídeo: cobre a tela (sem a tela de pausa do YouTube) até voltar */
+/* filtro de TV de tubo também na imagem: cor mais forte e um pouco mais suave */
+.tv90.filtro .tela > iframe { filter: saturate(1.2) contrast(1.06) blur(.3px); }
+.tv2000.filtro .tela > iframe { filter: saturate(1.08) contrast(1.03); }
 .chiado {
   position: absolute; inset: 0; width: 100%; height: 100%; z-index: 3;
   image-rendering: pixelated; opacity: 0; pointer-events: none; transition: opacity .12s;
@@ -111,12 +126,17 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .osd-msg .caixa { display: inline-block; max-width: 90%; padding: .5em .9em; border-radius: .4em; background: rgba(0, 0, 0, .78); }
 .osd-msg b { display: block; font-weight: inherit; }
 .osd-msg small { display: block; margin-top: .35em; font-size: .62em; opacity: .9; }
+/* o navegador bloqueou tudo: sem botão de play — a tela inteira vira o toque, com uma mensagem de TV */
 .toque {
-  position: absolute; z-index: 10; left: 50%; top: 50%; transform: translate(-50%, -50%);
-  display: none; min-height: 48px; padding: 0 22px; border-radius: 999px; cursor: pointer;
-  border: 2px solid #fff; background: rgba(0, 0, 0, .7); color: #fff; font: 800 16px var(--ui);
+  position: absolute; inset: 0; z-index: 10; display: none; place-content: center; gap: .4em; padding: 8%;
+  border: 0; cursor: pointer; background: transparent; color: #fff; text-align: center;
 }
-.precisa-toque .toque { display: block; }
+.toque b { font-weight: inherit; font-size: 1.3em; }
+.toque small { font-size: .62em; opacity: .9; }
+.precisa-toque .toque { display: grid; }
+.tv90 .toque { font: max(18px, 5cqw)/1.1 'VT323', monospace; color: #7dff8a; text-shadow: 0 0 .5cqw #2bff52, 0 0 .2em #000; }
+.tv2000 .toque { font: 700 max(15px, 3.4cqw)/1.3 'Orbitron', var(--ui); text-shadow: 0 0 .3em #000; }
+.modo-tv .toque { font-size: max(20px, 4.6vmin); }
 /* o navegador não deixou começar com som: o vídeo passa mudo até o próximo toque */
 .som-off {
   position: absolute; z-index: 10; left: 50%; top: 40%; transform: translate(-50%, -50%);
