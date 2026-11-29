@@ -43,7 +43,7 @@ const estado = (p) => p.evaluate(() => ({ tvs: document.querySelectorAll('.tv').
     let f = await foto(p);
     ok(!temImagem(f), `TV desligada não conta como imagem (brilho ${f.brilho}, cor ${f.cor})`);
     await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(800);
-    await p.evaluate(() => document.querySelector('.tela').classList.add('chiando'));
+    await p.evaluate(() => document.querySelector('.tela').classList.add('chiando')); await p.waitForTimeout(300);   // o chiado aparece em 0,12 s
     f = await foto(p);
     ok(!temImagem(f), `chiado não conta como imagem (cinza ${Math.round(f.cinza * 100)}%)`);
     await p.evaluate(() => document.querySelector('.tela').classList.remove('chiando'));
@@ -57,7 +57,7 @@ const estado = (p) => p.evaluate(() => ({ tvs: document.querySelectorAll('.tv').
       p = await pagina(b, { contexto });
       await p.goto(URL + '#' + era); await p.waitForTimeout(1300);
       if (contexto.hasTouch) await p.tap('.botoeira [data-acao=liga]'); else await p.click('.botoeira [data-acao=liga]');
-      await p.waitForTimeout(contexto.hasTouch ? 3400 : 800);   // celular: 2,6 s de chiado enquanto o YouTube mostra os botões dele
+      await p.waitForTimeout(contexto.hasTouch ? 4900 : 800);   // celular: o selo do canal fica ~4 s no meio da tela
       await imagemAparece(p, `${nome}: ao ligar`);
       ok(p.erros.length === 0, `${nome}: nenhum erro`);
       await p.context().close();
@@ -97,8 +97,8 @@ const estado = (p) => p.evaluate(() => ({ tvs: document.querySelectorAll('.tv').
     await p.goto(URL); await p.waitForTimeout(100);
     await p.tap('.botoeira [data-acao=liga]'); await p.waitForTimeout(9600);
     ok(await p.evaluate(() => !document.querySelector('.som-off').hidden), 'iPhone que só deixa começar sem som: aparece o aviso "Toque para ligar o som"');
-    await imagemAparece(p, 'iPhone que só deixa começar sem som (abaixo do aviso)', [0.58, 0.3]);
-    await p.tap('.botoeira [data-acao="canal+"]'); await p.waitForTimeout(3400);
+    await imagemAparece(p, 'iPhone que só deixa começar sem som (abaixo do aviso)', [0.72, 0.2]);
+    await p.tap('.botoeira [data-acao="canal+"]'); await p.waitForTimeout(4900);
     await imagemAparece(p, 'iPhone: depois do toque que liga o som');
     await p.context().close();
 

@@ -41,7 +41,7 @@ window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
     el.replaceWith(f); __yt.created++; const self = this; this._s = -1; let vivo = true; let liberado = false;
     const COR = 'linear-gradient(135deg,#2a6,#c63)';
     const tocar = () => { self._s = 1; self._t0 = Date.now(); opts.events.onStateChange({ data: 1 });
-      if (cfg.controlesNoComeco) { f.style.background = '#777'; clearTimeout(self._ct); self._ct = setTimeout(() => { f.style.background = COR; }, cfg.controlesNoComeco); }
+      if (cfg.controlesNoComeco) { f.style.background = 'radial-gradient(circle at 50% 50%, #777 0 26px, transparent 27px), ' + COR; clearTimeout(self._ct); self._ct = setTimeout(() => { f.style.background = COR; }, cfg.controlesNoComeco); }
       if (cfg.pausaSemSom && !__yt.muted && !liberado) setTimeout(() => { if (vivo && self._s === 1 && !__yt.muted && !liberado) { self._ini = self.getCurrentTime(); self._s = 2; opts.events.onStateChange({ data: 2 }); } }, 200); };
     __yt.cortes = __yt.cortes || []; __yt.fins = __yt.fins || 0;
     this.loadVideoById = (o) => { if (!vivo) throw new Error('player destruído');

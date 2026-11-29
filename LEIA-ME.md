@@ -67,8 +67,9 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
   16:9 que é uma gravação 4:3 com faixas pretas dos lados). Gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa
   preta em cima e embaixo; as faixas laterais da "janela" ficam fora. O título e o logo do YouTube ficam numa faixa escondida
   em cima e embaixo do vídeo. Vídeo que não está no `formatos.js` (como os de "Meus vídeos") é medido sozinho.
-- **No celular,** os primeiros ~2,5 segundos de cada vídeo ficam no chiado (o som já começa): é quando o YouTube do
-  iPhone mostra o botão de pausa e o título por cima da imagem. Depois a imagem aparece limpa.
+- **No celular,** a imagem e o som entram juntos, e nos primeiros ~4 segundos de cada vídeo um selo com o canal (no estilo
+  do letreiro da TV) aparece no meio da tela: é exatamente onde o YouTube do iPhone mostra o botão de pausa "‖" nesses
+  segundos. Depois o selo some e vem o nome do programa embaixo.
 - **Começa sozinho:** ao ligar a TV e ao trocar de canal o vídeo começa sem precisar apertar play. Alguns navegadores
   (principalmente iPhone/Safari) só deixam um vídeo começar **com som** depois de um toque; nesse caso ele começa **sem som**
   e aparece **"🔇 Toque para ligar o som"**. Um toque em qualquer botão (ou no aviso) liga o som, e daí em diante tudo começa com som.
@@ -169,7 +170,7 @@ memória do navegador bloqueada ou cheia, toques rápidos seguidos), a "cara de 
 tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco), uma bateria final que confere pelos
 pixels da tela que a imagem aparece de verdade (na TV do site, na Smart TV com as teclas do controle e ligando pelo
 celular, em todos os caminhos), uma bateria profunda do iPhone (o YouTube de verdade herdando a classe do player,
-o botão do YouTube por cima da imagem no começo do vídeo, o iPhone pausando vídeo com som, 4G lento e engasgando) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
+o "‖" do YouTube no meio da imagem no começo do vídeo, imagem e som juntos, o iPhone pausando vídeo com som, 4G lento e engasgando) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
 que o dono não deixa passar fora do YouTube), se o `formatos.js` bate com o formato e se a duração (`d`) bate com a de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 

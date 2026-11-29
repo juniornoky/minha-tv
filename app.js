@@ -144,10 +144,10 @@
   let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
   let mudoAuto = false;      // o navegador não deixou começar COM som: o vídeo começa sem som até o próximo toque
   let pausouEm = 0;          // quando o vídeo parou sozinho (celular pausou, aba escondida): TV ao vivo não pausa
-  // Celular e tablet: no começo de cada vídeo o YouTube mostra por uns segundos o botão do meio (pausa/play), o título
-  // e o logo POR CIMA da imagem. Nesses segundos a tela continua no chiado (o som do programa já começa).
+  // Celular e tablet: nos primeiros ~4 s de cada vídeo o YouTube mostra o botão de pausa "‖" no MEIO da imagem.
+  // A imagem e o som entram juntos, e um selo com o canal (como o letreiro da TV) cobre só o meio nesse tempo.
   const TOQUE = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
-  const AQUECIMENTO = TOQUE ? 2600 : 0;
+  const SELO_MS = TOQUE ? 4300 : 0;
   let atual = null;          // o que está passando
   let ultimoFim = null;      // proteção contra repetir um vídeo que acabou de terminar
   let timers = {};
@@ -268,6 +268,7 @@
       <div class="tela">
         <div class="ponto-player"></div>
         <div class="tarjas" aria-hidden="true"><i class="tarja-cima"></i><i class="tarja-baixo"></i></div>
+        <div class="selo" aria-hidden="true"><b class="selo-num"></b><small class="selo-nome"></small></div>
         <canvas class="chiado" width="160" height="120" aria-hidden="true"></canvas>
         <div class="scan"></div>
         <div class="osd" aria-hidden="true">
@@ -325,7 +326,7 @@
       canal: $('.osd-canal', sec), info: $('.osd-info', sec), nome: $('.osd-nome', sec), titulo: $('.osd-titulo', sec),
       vol: $('.osd-vol', sec), vtxt: $('.osd-vtxt', sec), barra: $('.barra', sec), msg: $('.osd-msg', sec),
       toque: $('.toque', sec), knobCanal: $('[data-knob=canal] .ponteiro', sec), knobVol: $('[data-knob=volume] .ponteiro', sec),
-      cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec), somOff: $('.som-off', sec)
+      cv: $('.conversor', sec), cvTxt: $('.cv-txt', sec), somOff: $('.som-off', sec), selo: $('.selo', sec)
     };
     el.toque.addEventListener('click', () => { el.tela.classList.remove('precisa-toque'); try { player.playVideo(); } catch (e) {} vigiarToque(1); });
     encaixar();
@@ -437,7 +438,7 @@
     chiar(false);
     if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
     el.tv.classList.remove('ligada', 'precisa-toque');
-    el.tela.classList.remove('precisa-toque', 'pausado', 'sinal-fraco', 'corte');
+    el.tela.classList.remove('precisa-toque', 'pausado', 'sinal-fraco', 'corte', 'com-selo');
     pausouEm = 0;
     [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
     mensagem('');
@@ -506,7 +507,7 @@
     if (!ligada) return;
     const automatico = fim === true;       // acabou um programa e entra o próximo, sem ninguém mexer
     clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco); clearTimeout(timers.revela);
-    el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
+    el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado', 'com-selo');
     pausouEm = 0;
     if (automatico) { el.tela.classList.add('corte'); chiar(false); }   // como na TV: um corte rápido para o preto
     else { el.tela.classList.remove('corte'); mostrarCanal(); chiar(true); }
@@ -589,11 +590,8 @@
       clearTimeout(timers.fraco);
       el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
       pausouEm = 0; clearTimeout(timers.retoma);
-      som.chiado(false);                                  // o som do programa entra na hora
-      if (AQUECIMENTO && atual && !atual.revelado) {      // a imagem aparece quando o YouTube esconder os botões dele
-        clearTimeout(timers.revela);
-        timers.revela = setTimeout(revelar, AQUECIMENTO);
-      } else revelar();
+      if (SELO_MS && atual && !atual.revelado) mostrarSelo(SELO_MS);   // celular: cobre o "‖" do YouTube no meio
+      revelar();                                          // imagem e som entram juntos
       aprender();
       vigiarFim();
     } else if (e.data === S.ENDED) {
@@ -618,6 +616,20 @@
     }
   }
 
+  // Selo no meio da tela com o canal (letreiro da TV), só no celular, enquanto o YouTube mostra o "‖" dele.
+  function mostrarSelo(ms) {
+    if (!el.selo) return;
+    const c = (atual && atual.origem) || canais[est.canal];
+    el.selo.querySelector('.selo-num').textContent = emLista() ? (est.modo === 'kids' ? 'KIDS' : '♪') : c.num;
+    el.selo.querySelector('.selo-nome').textContent = emLista() ? modoNome(est.modo).toUpperCase() : c.nome.toUpperCase();
+    el.tela.classList.add('com-selo');
+    clearTimeout(timers.selo);
+    timers.selo = setTimeout(() => {   // primeiro o canal (selo), depois o programa (letreiro de baixo)
+      if (!el.tela) return;
+      el.tela.classList.remove('com-selo');
+      if (ligada && atual && !atual.video.intervalo) mostrarInfo(3000);
+    }, ms);
+  }
   function revelar() {
     if (!ligada || !el.tela) return;
     if (atual) atual.revelado = true;

@@ -94,6 +94,22 @@ button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
 .tarjas i { position: absolute; left: 0; right: 0; z-index: 2; height: var(--tarja, 0px); background: #000; pointer-events: none; }
 .tarja-cima { top: 0; }
 .tarja-baixo { bottom: 0; }
+/* celular: selo com o canal no MEIO da tela nos primeiros ~4 s (cobre o "‖" que o YouTube mostra ali) */
+.selo {
+  position: absolute; left: 0; right: 0; top: 50%; z-index: 7; margin-inline: auto; transform: translateY(-50%); width: max-content;
+  display: grid; place-content: center; gap: .12em; min-width: max(34%, 90px); min-height: max(26%, 58px); max-width: max(60%, 110px); padding: .25em .6em;
+  white-space: nowrap;
+  border-radius: .45em; background: rgba(0, 0, 0, .9); text-align: center; pointer-events: none;
+  opacity: 0; visibility: hidden; transition: opacity .25s, visibility 0s .25s;
+}
+.com-selo .selo { opacity: 1; visibility: visible; transition: opacity .1s; }
+.com-selo .osd-canal, .com-selo .osd-info { opacity: 0 !important; }    /* o canal está no selo; o programa vem depois */
+.selo b { font-weight: inherit; line-height: 1; }
+.selo small { display: block; max-width: 100%; font-size: .34em; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; }
+.selo b { display: block; }
+.tv90 .selo { font: max(28px, 9cqw)/1 'VT323', monospace; color: #7dff8a; text-shadow: 0 0 .15em #2bff52; }
+.tv2000 .selo { font: 700 max(20px, 5.6cqw)/1 'Orbitron', var(--ui); color: #fff; background: rgba(10, 60, 140, .92); border: .25cqw solid #6cc7ff; }
+.modo-tv .selo { font-size: 8vmin; }
 /* troca automática de programa: corte seco para o preto até o próximo começar */
 .tela.corte::before { content: ''; position: absolute; inset: 0; z-index: 3; background: #000; pointer-events: none; }
 /* internet engasgou no meio do programa: "sinal fraco" em vez da bolinha do YouTube */
