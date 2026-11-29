@@ -35,5 +35,38 @@ async function consultar(id) {
   ok(!semFormato.length, `todos os ${res.length} vídeos estão no formatos.js` + (semFormato.length ? ` (faltam ${semFormato.length}; eles são medidos sozinhos na hora, mas é melhor incluir: ${semFormato.slice(0, 5).map((v) => v.id).join(' ')})` : ''));
   const errado = res.filter((v) => v.status === 200 && FORMATO[v.id] && ((FORMATO[v.id] === '4:3') !== (Math.abs(v.prop - 4 / 3) < 0.06)));
   ok(!errado.length, 'o formato anotado bate com o do YouTube (4:3 ou largo) em todos' + (errado.length ? ' → diferentes: ' + errado.slice(0, 5).map((v) => `${v.id} (${FORMATO[v.id]}, YouTube ${v.prop.toFixed(2)})`).join(', ') : ''));
+  await playerReal(res);
   fim();
 })();
+
+// No player de verdade do YouTube (precisa do navegador de teste): cada vídeo carrega sem o erro "o dono não
+// deixa passar fora do YouTube" (101/150, que a consulta acima não mostra) e a duração bate com o "d" do catálogo.
+async function playerReal(res) {
+  let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('  – player real: PULADO (sem o navegador de teste)'); return; }
+  secao('No player de verdade do YouTube:');
+  const http = require('http');
+  const PAG = `<!DOCTYPE html><html><body><div id="a"></div><div id="b"></div><div id="c"></div><script>
+  window.medir = (lista) => new Promise((ok) => { const r = {}; let i = 0, prontos = 0;
+    const ps = ['a', 'b', 'c'].map((el) => new YT.Player(el, { host: 'https://www.youtube.com', width: 320, height: 180, playerVars: { autoplay: 0, controls: 0 },
+      events: { onReady: () => { if (++prontos === 3) ps.forEach(prox); }, onStateChange: (e) => { if (e.data === 5) ler(e.target); }, onError: (e) => { r[e.target._id] = -e.data; prox(e.target); } } }));
+    function ler(pl) { const d = pl.getDuration(); if (d > 0) { r[pl._id] = d; prox(pl); } else setTimeout(() => ler(pl), 300); }
+    function prox(pl) { clearTimeout(pl._t); if (i >= lista.length) { if (Object.keys(r).length >= lista.length) ok(r); return; }
+      const id = lista[i++]; pl._id = id; pl._t = setTimeout(() => { r[id] = 0; prox(pl); }, 12000); pl.cueVideoById(id); } });
+  </script><script src="https://www.youtube.com/iframe_api"></script></body></html>`;
+  const srv = http.createServer((q, s) => { s.writeHead(200, { 'Content-Type': 'text/html' }); s.end(PAG); }).listen(8798);
+  let b;
+  try {
+    b = await chromium.launch(); const p = await b.newPage();
+    await p.goto('http://localhost:8798/'); await p.waitForFunction(() => window.YT && YT.Player, null, { timeout: 30000 });
+    const ids = [...new Set(res.map((v) => v.id))];
+    const r = await p.evaluate((l) => window.medir(l), ids);
+    const durCat = {}; for (const tv of ctx.window.MINHA_TV.tvs) for (const c of tv.canais) for (const v of c.videos) durCat[v.id] = v.d;
+    const bloqueados = res.filter((v) => r[v.id] < 0), semResposta = res.filter((v) => r[v.id] === 0);
+    bloqueados.forEach((v) => ok(false, `${v.tv} · canal ${v.canal}: “${v.t}” (${v.id}) → o dono não deixa passar fora do YouTube (erro ${-r[v.id]})`));
+    ok(!bloqueados.length, `${ids.length - bloqueados.length - semResposta.length} de ${ids.length} vídeos carregam no player de verdade`);
+    if (semResposta.length) console.log(`  (${semResposta.length} sem resposta a tempo: ${semResposta.slice(0, 5).map((v) => v.id).join(' ')})`);
+    const difDur = ids.filter((id) => r[id] > 0 && durCat[id] && Math.abs(durCat[id] - r[id]) > 3);
+    ok(!difDur.length, 'a duração do catálogo (d) bate com a do YouTube em todos' + (difDur.length ? ' → diferentes: ' + difDur.slice(0, 5).map((id) => `${id} (${durCat[id]} × ${Math.round(r[id])})`).join(', ') : ''));
+  } catch (e) { console.log('  – player real: PULADO (' + e.message.split('\n')[0] + ')'); }
+  finally { if (b) await b.close(); srv.close(); }
+}

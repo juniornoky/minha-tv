@@ -38,49 +38,53 @@ const confere = (m, nome) => {
   try {
     /* ---------- a imagem inteira, sem cortar nada, e o YouTube escondido ---------- */
     secao('Imagem inteira, no maior tamanho, sem nada do YouTube (como o modo "sem corte"):');
+    // um vídeo de cada formato, tocado de propósito: ele fica sozinho no canal 05 (os outros escondidos)
+    const F = await (async () => { const fs = require('fs'), vm = require('vm'); const c = { window: {} };
+      vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '..', 'formatos.js'), 'utf8'), c); vm.runInNewContext(fs.readFileSync(require('path').join(__dirname, '..', 'catalogo.js'), 'utf8'), c);
+      const lista = (k) => [].concat(c.window.MINHA_TV_FORMATOS[k]).join(' ').split(' ');
+      const do05 = c.window.MINHA_TV.tvs[0].canais.find((x) => x.num === '05').videos.map((v) => v.id);
+      return { exemplos: { '4:3': lista('4:3')[0], '16:9': lista('16:9')[0], janela: lista('janela')[0] }, do05 }; })();
+    const soEsse = (id) => `localStorage.setItem('minhatv:extras', JSON.stringify({ adicionados: { anos90: { '05': [{ id: '${id}', t: 'teste' }] } }, escondidos: ${JSON.stringify(F.do05.filter((x) => x !== id))} }));
+      localStorage.setItem('minhatv:estado:anos90', JSON.stringify({ canal: 2, modo: 'aovivo' }));`;
     for (const [nome, contexto, url, prep] of [
       ['computador', { viewport: { width: 1366, height: 768 } }, '', null],
       ['celular', { ...devices['iPhone 13'] }, '', null],
       ['modo TV (/tv)', { viewport: { width: 1280, height: 720 } }, 'index.html?modo=tv', null],
       ['tela cheia no iPhone em pé (modo cinema)', { ...devices['iPhone 13'] }, '', 'cinema']
     ]) {
-      const p = await pagina(b, { contexto });
-      await p.goto(URL + url); await p.waitForTimeout(1300);
-      if (url) await p.keyboard.press('Enter'); else await p.click('.botoeira [data-acao=liga]');
-      await p.waitForTimeout(600);
-      if (prep === 'cinema') { await p.evaluate(() => document.querySelector('.tv').classList.add('cinema')); await p.waitForTimeout(250); }
-      // passa por vários canais até ver os três formatos
-      const vistos = {}; let ruins = [];
-      for (let k = 0; k < 40 && Object.keys(vistos).length < 3; k++) {
+      for (const [tipo, id] of Object.entries(F.exemplos)) {
+        const p = await pagina(b, { contexto, antes: soEsse(id) });
+        await p.goto(URL + url + '#anos90'); await p.waitForTimeout(1300);
+        if (url) await p.keyboard.press('Enter'); else await p.click('.botoeira [data-acao=liga]');
+        await p.waitForTimeout(700);
+        if (prep === 'cinema') { await p.evaluate(() => document.querySelector('.tv').classList.add('cinema')); await p.waitForTimeout(250); }
         const m = await medidas(p);
         const c = confere(m, nome);
-        if (!vistos[m.tipo]) { vistos[m.tipo] = c; ok(c.ok, c.txt); }
-        else if (!c.ok) ruins.push(c.txt);
-        if (k === 0) ok(m.toques === 'none' && m.noMeio !== 'IFRAME' && m.corte === 'hidden', `${nome}: o vídeo não recebe toques (sem pausa, menu ou título do YouTube)`);
-        await p.keyboard.press(k % 7 === 6 ? 'a' : 'ArrowUp'); await p.waitForTimeout(250);
+        ok(m.id === id && m.tipo === tipo && c.ok, c.txt + (m.id === id ? '' : ` (tocou ${m.id} em vez de ${id})`));
+        if (tipo === '4:3') ok(m.toques === 'none' && m.noMeio !== 'IFRAME' && m.corte === 'hidden', `${nome}: o vídeo não recebe toques (sem pausa, menu ou título do YouTube)`);
+        ok(p.erros.length === 0, `${nome}, vídeo ${tipo}: nenhum erro no console`);
+        await p.context().close();
       }
-      ok(!ruins.length, `${nome}: todos os vídeos que passaram couberam inteiros` + (ruins.length ? ' → ' + ruins[0] : ''));
-      ok(['4:3', '16:9', 'janela'].every((k) => vistos[k]), `${nome}: passou pelos três formatos (4:3, 16:9 e janela)`);
-      ok(p.erros.length === 0, `${nome}: nenhum erro no console`);
+    }
+    secao('E qualquer canal que passar cabe inteiro:');
+    {
+      const p = await pagina(b, { contexto: { ...devices['iPhone 13'] } });
+      await p.goto(URL); await p.waitForTimeout(1300); await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(500);
+      const ruins = []; const vistos = new Set();
+      for (let k = 0; k < 24; k++) { const m = await medidas(p); vistos.add(m.tipo); const c = confere(m, 'celular'); if (!c.ok) ruins.push(c.txt); await p.keyboard.press(k % 6 === 5 ? 'a' : 'ArrowUp'); await p.waitForTimeout(220); }
+      ok(!ruins.length, `24 canais seguidos: todos couberam inteiros (formatos vistos: ${[...vistos].join(', ')})` + (ruins.length ? ' → ' + ruins[0] : ''));
       await p.context().close();
     }
 
     secao('Vídeo novo (Meus vídeos) é medido sozinho:');
     {
       const capa = '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="180"><rect width="320" height="180" fill="#000"/><rect x="40" width="240" height="180" fill="#c84"/></svg>';
-      const p = await pagina(b, { capas: true });
+      const p = await pagina(b, { capas: true, antes: soEsse('zzzzzzzzzz1') });
       await p.route(/i\.ytimg\.com/, (r) => r.fulfill({ contentType: 'image/svg+xml', headers: { 'Access-Control-Allow-Origin': '*' }, body: capa }));
-      await p.goto(URL + '#anos90'); await p.waitForTimeout(800);
-      await p.click('[data-acao=painel]'); await p.selectOption('#pCanal', '05');
-      await p.fill('#pLinks', 'https://youtu.be/zzzzzzzzzz1'); await p.click('#pAdd'); await p.waitForTimeout(300); await p.keyboard.press('Escape');
-      await p.evaluate(() => localStorage.setItem('minhatv:estado:anos90', JSON.stringify({ canal: 2, modo: 'classico' })));
-      await p.reload(); await p.waitForTimeout(1300);
-      await p.click('.botoeira [data-acao=liga]');
-      let achou = false;
-      for (let i = 0; i < 80 && !achou; i++) { await p.keyboard.press('0'); await p.keyboard.press('5'); await p.waitForTimeout(150); achou = (await p.evaluate(() => (__yt.loads.at(-1) || {}).videoId)) === 'zzzzzzzzzz1'; }
-      await p.waitForTimeout(600);
-      const f = await p.evaluate(() => ({ mem: JSON.parse(localStorage.getItem('minhatv:formatos') || '{}').zzzzzzzzzz1, tela: document.querySelector('.tela').dataset.formato }));
-      ok(achou && f.mem === 'janela' && f.tela === 'janela', `vídeo largo com faixas pretas dos lados é reconhecido como "janela" e encaixado (${f.mem || '?'})`);
+      await p.goto(URL + '#anos90'); await p.waitForTimeout(1300);
+      await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(1200);
+      const f = await p.evaluate(() => ({ id: (__yt.loads.at(-1) || {}).videoId, mem: JSON.parse(localStorage.getItem('minhatv:formatos') || '{}').zzzzzzzzzz1, tela: document.querySelector('.tela').dataset.formato }));
+      ok(f.id === 'zzzzzzzzzz1' && f.mem === 'janela' && f.tela === 'janela', `vídeo largo com faixas pretas dos lados é reconhecido como "janela" e encaixado (${f.mem || '?'})`);
       ok(p.erros.length === 0, 'nenhum erro no console');
       await p.context().close();
     }
@@ -98,10 +102,10 @@ const confere = (m, nome) => {
       ok(c && perto(c.t, cortaEm, tol) && r.fins === 0, `vídeo de ${dur < 120 ? dur + ' s' : Math.round(dur / 60) + ' min'}: cortado em ${c ? c.t.toFixed(1) : '?'} s (perto de ${cortaEm} s), sem chegar ao fim`);
       await p.context().close();
     }
-    let p = await pagina(b, { antes: cfg({ duracao: 30, velocidade: 15 }) });
+    let p = await pagina(b, { antes: cfg({ duracaoReal: true, antesDoCorte: 1.5 }) });   // duração real de cada vídeo (catálogo)
     await p.goto(URL); await p.waitForTimeout(1300);
     await p.click('.botoeira [data-acao=liga]');
-    await p.waitForFunction(() => __yt.cortes.length >= 3, null, { timeout: 12000 }).catch(() => {});
+    await p.waitForFunction(() => __yt.cortes.length >= 3, null, { timeout: 15000 }).catch(() => {});
     let r = await p.evaluate(() => ({ ids: __yt.loads.map((l) => l.videoId), cortes: __yt.cortes.length }));
     ok(r.cortes >= 3, `vários programas seguidos, cada um cortado antes do fim (${r.cortes} cortes)`);
     const repetiu = r.ids.some((id, i) => i > 0 && id === r.ids[i - 1]);
@@ -149,12 +153,12 @@ const confere = (m, nome) => {
     /* ---------- internet engasgou ---------- */
     secao('Internet engasgou no meio do programa:');
     await p.waitForTimeout(500);
-    await p.evaluate(() => __player._engasgar(1500)); await p.waitForTimeout(800);
-    ok(await p.evaluate(() => document.querySelector('.tela').classList.contains('sinal-fraco')), 'aparece "sinal fraco" (chiado) no lugar da bolinha do YouTube');
-    await p.waitForTimeout(1000);
+    await p.evaluate(() => __player._engasgar(2600)); await p.waitForTimeout(1900);
+    ok(await p.evaluate(() => document.querySelector('.tela').classList.contains('sinal-fraco')), 'engasgo de mais de 1,5 s: aparece "sinal fraco" (chiado) no lugar da bolinha do YouTube');
+    await p.waitForTimeout(1100);
     ok(await p.evaluate(() => !document.querySelector('.tela').classList.contains('sinal-fraco')), 'some quando o vídeo volta');
-    await p.evaluate(() => __player._engasgar(200)); await p.waitForTimeout(500);
-    ok(await p.evaluate(() => !document.querySelector('.tela').classList.contains('sinal-fraco')), 'engasgo curtinho nem aparece');
+    await p.evaluate(() => __player._engasgar(900)); await p.waitForTimeout(1200);
+    ok(await p.evaluate(() => !document.querySelector('.tela').classList.contains('sinal-fraco')), 'engasgo curto (menos de 1,5 s) nem aparece');
 
     /* ---------- TV não pausa ---------- */
     secao('TV ao vivo não pausa:');
@@ -184,7 +188,7 @@ const confere = (m, nome) => {
     p = await pagina(b, { antes: cfg({ semRetomar: true }) });
     await p.goto(URL + '#anos90'); await p.waitForTimeout(1300);
     await p.click('.dock [data-acao=modos]'); await p.click('#listaModos [data-modo=classico]'); await p.waitForTimeout(600);
-    await p.evaluate(() => __player.pauseVideo()); await p.waitForTimeout(2900);
+    await p.evaluate(() => __player.pauseVideo()); await p.waitForTimeout(4600);
     const msg = await p.evaluate(() => { const b = document.querySelector('.toque'); const r = b.getBoundingClientRect(), t = document.querySelector('.tela').getBoundingClientRect(); return { vis: getComputedStyle(b).display !== 'none', txt: b.textContent, cobre: r.width >= t.width - 1 && r.height >= t.height - 1 }; });
     ok(msg.vis && /SEM SINAL/.test(msg.txt) && !/▶|assistir/i.test(msg.txt), 'mostra "SEM SINAL — toque na tela para sintonizar" (sem ▶, sem botão de play)');
     ok(msg.cobre, 'a tela inteira vale como toque');

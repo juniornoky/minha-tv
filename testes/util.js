@@ -21,6 +21,10 @@ function servidor(porta, extras = {}) {
 //   atrasoPronto: ms até o player ficar pronto · nuncaToca: fica parado (como autoplay bloqueado)
 //   erroSempre: todo vídeo dá erro · duracao: segundos
 //   velocidade: o tempo do vídeo anda N vezes mais rápido (para testar o corte antes do fim)
+//   iPhone: controlesNoComeco: ms com o botão do meio por cima da imagem (fica cinza) no começo de cada vídeo ·
+//           pausaSemSom: começa e o iPhone pausa se estiver com som (sem toque liberando) · demoraCarregar: ms parado
+//           antes de começar a carregar (4G lento)
+//   (cada vídeo dura o "d" do catálogo) · antesDoCorte: s — todo vídeo começa esse tanto antes do corte
 //   comecaEm: todo vídeo começa nesse segundo · atrasoToca: ms entre pedir o vídeo e ele começar (padrão 120)
 //   semRetomar: depois de uma pausa, playVideo() não faz o vídeo voltar (como o iPhone em segundo plano)
 //   bloqueiaSom: como no iPhone, só começa sozinho SEM som; o som volta com unMute() dentro de um toque,
@@ -30,31 +34,41 @@ window.__yt = { created: 0, destroyed: 0, loads: [], plays: 0 };
 window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUFFERING: 3, CUED: 5 },
   Player: function (el, opts) {
     const cfg = window.__ytConfig || {};
-    const f = document.createElement('iframe'); f.className = 'fake';
-    f.style.background = 'linear-gradient(135deg,#2a6,#c63)';
+    // como o YouTube de verdade: o iframe herda a classe e o id do elemento que substitui e vem com width/height="100%"
+    const f = document.createElement('iframe'); f.className = el.className; f.id = el.id || 'widget2';
+    f.setAttribute('width', opts.width || '100%'); f.setAttribute('height', opts.height || '100%'); f.setAttribute('frameborder', '0');
+    f.style.background = 'linear-gradient(135deg,#2a6,#c63)';   // a "imagem" do vídeo
     el.replaceWith(f); __yt.created++; const self = this; this._s = -1; let vivo = true; let liberado = false;
-    const tocar = () => { self._s = 1; self._t0 = Date.now(); opts.events.onStateChange({ data: 1 }); };
+    const COR = 'linear-gradient(135deg,#2a6,#c63)';
+    const tocar = () => { self._s = 1; self._t0 = Date.now(); opts.events.onStateChange({ data: 1 });
+      if (cfg.controlesNoComeco) { f.style.background = '#777'; clearTimeout(self._ct); self._ct = setTimeout(() => { f.style.background = COR; }, cfg.controlesNoComeco); }
+      if (cfg.pausaSemSom && !__yt.muted && !liberado) setTimeout(() => { if (vivo && self._s === 1 && !__yt.muted && !liberado) { self._ini = self.getCurrentTime(); self._s = 2; opts.events.onStateChange({ data: 2 }); } }, 200); };
     __yt.cortes = __yt.cortes || []; __yt.fins = __yt.fins || 0;
     this.loadVideoById = (o) => { if (!vivo) throw new Error('player destruído');
       if (self._vid && self._s === 1) __yt.cortes.push({ id: self._vid, t: self.getCurrentTime(), d: self.getDuration() }); // onde o vídeo anterior foi cortado
-      __yt.loads.push(o); self._vid = o.videoId; self._ini = cfg.comecaEm != null ? cfg.comecaEm : (o.startSeconds || 0); self._s = 3;
+      __yt.loads.push(o); self._vid = o.videoId; self._ini = cfg.comecaEm != null ? cfg.comecaEm : (o.startSeconds || 0); self._s = cfg.demoraCarregar ? -1 : 3;
+      if (cfg.antesDoCorte != null) { const d = self.getDuration(), c = d <= 25 ? 0.6 : d <= 90 ? 3 : d <= 300 ? 10 : 20; self._ini = Math.max(0, d - c - cfg.antesDoCorte); }
       setTimeout(() => { if (!vivo) return;
         if (cfg.erroSempre || window.__ytErroProximo) { window.__ytErroProximo = false; window.__ytErro = o.videoId; opts.events.onError({ data: 150 }); return; }
         if (cfg.nuncaToca) { self._s = -1; return; }
         if (cfg.bloqueiaSom && !__yt.muted && !liberado) { self._s = -1; return; }
-        tocar(); }, cfg.atrasoToca || 120); };
-    this.getPlayerState = () => self._s; this.getDuration = () => cfg.duracao || 240;
+        tocar(); }, (cfg.atrasoToca || 120) + (cfg.demoraCarregar || 0)); };
+    const durReal = (id) => { try { for (const t of window.MINHA_TV.tvs) for (const c of t.canais) { const v = c.videos.find((x) => x.id === id); if (v && v.d) return v.d; } } catch (e) {} return 240; };
+    // a duração é a de verdade (o "d" do catálogo), como a grade Ao Vivo espera; cfg.duracao força outra
+    this.getPlayerState = () => self._s; this.getDuration = () => cfg.duracao || durReal(self._vid);
     this.getCurrentTime = () => Math.min(self.getDuration(), (self._ini || 0) + (self._s === 1 ? (Date.now() - self._t0) / 1000 * (cfg.velocidade || 1) : 0));
     this._engasgar = (ms) => { self._s = 3; opts.events.onStateChange({ data: 3 }); setTimeout(() => { if (vivo) tocar(); }, ms); };
     this.getVideoData = () => ({ title: 'Título real ' + self._vid });
     this.setVolume = (v) => { __yt.vol = v; }; this.mute = () => { __yt.muted = true; };
     // como no iPhone: o som só é liberado se o pedido sair DURANTE o toque/tecla (não depois)
     const noToque = () => { const ev = window.event; return !!(ev && ev.isTrusted && /^(click|keydown|keyup|touchend|pointerup|mouseup)$/.test(ev.type)); };
-    this.unMute = () => { __yt.muted = false; if (cfg.bloqueiaSom && noToque()) liberado = true; };
+    this.unMute = () => { __yt.muted = false; if ((cfg.bloqueiaSom || cfg.pausaSemSom) && noToque()) liberado = true; };
     this.isMuted = () => !!__yt.muted;
     this.getIframe = () => f;
     this.stopVideo = () => { self._s = 5; };
-    this.playVideo = () => { __yt.plays++; if (!cfg.nuncaToca && !cfg.semRetomar && self._vid && self._s !== 1 && self._s !== 3 && (!cfg.bloqueiaSom || __yt.muted || liberado)) setTimeout(() => { if (vivo) tocar(); }, 60); };
+    this.playVideo = () => { __yt.plays++; if (!cfg.nuncaToca && !cfg.semRetomar && self._vid && self._s !== 1 && self._s !== 3 && ((!cfg.bloqueiaSom && !cfg.pausaSemSom) || __yt.muted || liberado)) setTimeout(() => { if (vivo) tocar(); }, 60); };
+    if (cfg.cicloPausa) cfg.pausaSemSom = true;   // cicloPausa: o play volta a tocar e o iPhone pausa de novo (ciclo)
+    if (cfg.cicloPausa) this.playVideo = () => { __yt.plays++; if (self._vid && self._s !== 1 && self._s !== 3) setTimeout(() => { if (vivo) tocar(); }, 60); };
     this.pauseVideo = () => { if (self._s === 1) { self._ini = self.getCurrentTime(); self._s = 2; opts.events.onStateChange({ data: 2 }); } };
     this.destroy = () => { vivo = false; __yt.destroyed++; f.remove(); };
     this._fim = () => { __yt.fins++; self._s = 0; opts.events.onStateChange({ data: 0 }); };

@@ -51,7 +51,7 @@ const estado = (p) => p.evaluate(() => ({ s: window.__player ? __player.getPlaye
     const lento = cfg({ bloqueiaSom: true, atrasoPronto: 2000 });
     p = await pagina(b, { antes: lento });
     await p.goto(URL); await p.waitForTimeout(100);
-    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(5300);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(7000);
     e = await estado(p);
     ok(e.s === 1 && e.mudo && !e.toque && !e.chiando, 'o vídeo começa sozinho, sem som (sem precisar apertar play)');
     ok(e.aviso && (await p.textContent('.som-off')).includes('Toque para ligar o som'), 'aparece o aviso "Toque para ligar o som"');
@@ -71,7 +71,7 @@ const estado = (p) => p.evaluate(() => ({ s: window.__player ? __player.getPlaye
     secao('iPhone: tocar no próprio aviso:');
     p = await pagina(b, { antes: lento });
     await p.goto(URL); await p.waitForTimeout(100);
-    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(5300);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(7000);
     await p.click('.som-off'); await p.waitForTimeout(300);
     e = await estado(p);
     ok(e.s === 1 && !e.mudo && !e.aviso, 'tocar em "Toque para ligar o som" liga o som e o aviso some');
@@ -95,15 +95,15 @@ const estado = (p) => p.evaluate(() => ({ s: window.__player ? __player.getPlaye
     secao('Navegador que não deixa nem sem som (último recurso):');
     p = await pagina(b, { antes: cfg({ nuncaToca: true }) });
     await p.goto(URL); await p.waitForTimeout(1300);
-    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(5600);
+    await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(7300);
     e = await estado(p);
-    ok(e.toque && !e.aviso, 'tenta sem som e, se nem assim tocar, mostra "Toque para assistir"');
+    ok(e.toque && !e.aviso, 'tenta sem som e, se nem assim tocar, mostra "SEM SINAL — toque na tela"');
     await p.context().close();
 
     secao('Modo TV (Smart TV) que só começa sem som:');
     p = await pagina(b, { antes: lento, contexto: { viewport: { width: 1280, height: 720 } } });
     await p.goto(URL + 'index.html?modo=tv'); await p.waitForTimeout(100);
-    await p.keyboard.press('Enter'); await p.waitForTimeout(5300);
+    await p.keyboard.press('Enter'); await p.waitForTimeout(7000);
     e = await estado(p);
     ok(e.s === 1 && e.mudo && e.aviso && (await p.textContent('.som-off')).includes('Aperte OK'), 'começa sozinho sem som e pede "Aperte OK para ligar o som"');
     await p.keyboard.press('Enter'); await p.waitForTimeout(300);
@@ -161,7 +161,7 @@ const estado = (p) => p.evaluate(() => ({ s: window.__player ? __player.getPlaye
       const cel = await pagina(b, { servidores: [mq.url], contexto: { ...devices['iPhone 13'] } });
       await cel.goto(URL + 'controle.html?c=' + cod);
       await cel.waitForFunction(() => /desligada/.test(document.querySelector('#status').textContent), null, { timeout: 15000 });
-      await cel.tap('[data-acao=liga]'); await tv.waitForTimeout(comSom ? 800 : 3300);
+      await cel.tap('[data-acao=liga]'); await tv.waitForTimeout(comSom ? 800 : 5000);
       e = await estado(tv);
       if (comSom) ok(e.s === 1 && !e.mudo && !e.aviso, `${nome}: ⏻ no celular liga a TV e o vídeo começa sozinho, com som`);
       else {

@@ -57,7 +57,7 @@ const estado = (p) => p.evaluate(() => ({ tvs: document.querySelectorAll('.tv').
       p = await pagina(b, { contexto });
       await p.goto(URL + '#' + era); await p.waitForTimeout(1300);
       if (contexto.hasTouch) await p.tap('.botoeira [data-acao=liga]'); else await p.click('.botoeira [data-acao=liga]');
-      await p.waitForTimeout(800);
+      await p.waitForTimeout(contexto.hasTouch ? 3400 : 800);   // celular: 2,6 s de chiado enquanto o YouTube mostra os botões dele
       await imagemAparece(p, `${nome}: ao ligar`);
       ok(p.erros.length === 0, `${nome}: nenhum erro`);
       await p.context().close();
@@ -95,10 +95,10 @@ const estado = (p) => p.evaluate(() => ({ tvs: document.querySelectorAll('.tv').
 
     p = await pagina(b, { antes: cfg({ bloqueiaSom: true, atrasoPronto: 2000 }), contexto: { ...devices['iPhone 13'] } });
     await p.goto(URL); await p.waitForTimeout(100);
-    await p.tap('.botoeira [data-acao=liga]'); await p.waitForTimeout(5300);
+    await p.tap('.botoeira [data-acao=liga]'); await p.waitForTimeout(9600);
     ok(await p.evaluate(() => !document.querySelector('.som-off').hidden), 'iPhone que só deixa começar sem som: aparece o aviso "Toque para ligar o som"');
     await imagemAparece(p, 'iPhone que só deixa começar sem som (abaixo do aviso)', [0.58, 0.3]);
-    await p.tap('.botoeira [data-acao="canal+"]'); await p.waitForTimeout(700);
+    await p.tap('.botoeira [data-acao="canal+"]'); await p.waitForTimeout(3400);
     await imagemAparece(p, 'iPhone: depois do toque que liga o som');
     await p.context().close();
 

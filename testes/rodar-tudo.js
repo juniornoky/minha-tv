@@ -15,6 +15,7 @@ const TESTES = [
   ['13-estabilidade.js', 'Estabilidade (botões repetidos, todos os botões, teste do macaco, memória, toques rápidos)'],
   ['14-cara-de-tv.js', 'Cara de TV (YouTube escondido, sem pausa, corte antes do fim)'],
   ['15-bateria-final.js', 'Bateria final: a imagem aparece (TV, Smart TV e controle no celular)'],
+  ['16-iphone-profundo.js', 'iPhone profundo (botão do YouTube no começo, pausa do iPhone, 4G lento)'],
   ['12-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
 ];
 // atrás de um proxy (HTTPS_PROXY), o fetch do Node só usa o proxy com esta variável

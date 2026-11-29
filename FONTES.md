@@ -1,6 +1,6 @@
 # Fontes dos vídeos iniciais
 
-Todos os 487 vídeos estão no YouTube, postados por canais de fãs e de acervo, e foram encontrados por busca. Todos foram conferidos no YouTube em 28/11/2026 (existem e deixam tocar fora do YouTube). Os títulos daqui foram escritos para a TV; o título original está no link. Os dias e horários são aproximados.
+Todos os 487 vídeos estão no YouTube, postados por canais de fãs e de acervo, e foram encontrados por busca. Todos foram conferidos no YouTube em 28/11/2026, inclusive no player de verdade (existem e deixam tocar fora do YouTube). Os títulos daqui foram escritos para a TV; o título original está no link. Os dias e horários são aproximados.
 
 Nos canais de TV a cabo, quase tudo o que sobrou daquela época no YouTube são gravações de intervalos, vinhetas, chamadas e aberturas: os filmes, séries e desenhos completos costumam ser apagados por direitos autorais.
 
@@ -129,12 +129,12 @@ Nos canais de TV a cabo, quase tudo o que sobrou daquela época no YouTube são 
 
 ### 32 · MTV Brasil
 - [Mamonas Assassinas · Pelados em Santos (1995)](https://www.youtube.com/watch?v=EHlZEcy24q8) — Música
-- [Skank · Garota Nacional (1996)](https://www.youtube.com/watch?v=DjPtwYunRq4) — Música
+- [Skank · Garota Nacional no VMB 1996 (MTV)](https://www.youtube.com/watch?v=CXbe4M-A70I) — Música
 - [Charlie Brown Jr · Proibida pra Mim (1997)](https://www.youtube.com/watch?v=Yjvt3NTvaVI) — Música
 - [Charlie Brown Jr · Zóio de Lula (1999)](https://www.youtube.com/watch?v=HzbOhR_b0XM) — Música
 - [É o Tchan · Ralando o Tchan](https://www.youtube.com/watch?v=aL7RF2vcC5c) — Música
 - [É o Tchan · Ariga Tchan (1998)](https://www.youtube.com/watch?v=1fFvtVnsowM) — Música
-- [É o Tchan · Tchan na Selva (1999)](https://www.youtube.com/watch?v=Sihs30O3qVI) — Música
+- [É o Tchan · Tchan na Selva (1999)](https://www.youtube.com/watch?v=dH3wIs6_pY0) — Música
 - [Disk MTV com Angra (1997)](https://www.youtube.com/watch?v=Rr1psSJOzQg) — SEMANA · 17h–19h · Música
 - [Disk MTV com Sabrina Parlatore (1996)](https://www.youtube.com/watch?v=7f9xShH_Vhs) — SEMANA · 17h–19h · Música
 - [Disk MTV · Trecho (1996)](https://www.youtube.com/watch?v=iurCtqJfinw) — SEMANA · 17h–19h · Música
@@ -327,7 +327,7 @@ Nos canais de TV a cabo, quase tudo o que sobrou daquela época no YouTube são 
 - [Abertura da final Brasil x Alemanha · Copa 2002](https://www.youtube.com/watch?v=Biax7TOEj3I) — 06h–10h
 - [Final da Copa de 2002 · Brasil 2x0 Alemanha (jogo completo)](https://www.youtube.com/watch?v=eY0qm-31ZAU) — 06h–10h
 - [2º gol de Ronaldo · Brasil x Alemanha (2002)](https://www.youtube.com/watch?v=22ocrZjEkJU) — 06h–10h
-- [Brasil 2x0 Bélgica · Oitavas da Copa 2002](https://www.youtube.com/watch?v=yJiOpftRoNU) — 06h–10h
+- [Brasil 2x0 Bélgica · Oitavas da Copa 2002](https://www.youtube.com/watch?v=ljt7NMZ_cLk) — 06h–10h
 - [Brasil 2 x 0 Alemanha (2002)](https://www.youtube.com/watch?v=3Uq2Gt5N5Z8) — 06h–10h
 - [Novelas da Globo nos anos 2000](https://www.youtube.com/watch?v=8VKuUWE-0KE) — SEG_A_SAB · 18h–19h
 - [Uga Uga · Abertura (2000)](https://www.youtube.com/watch?v=8IklWF_p_sw) — SEG_A_SAB · 19h–20h

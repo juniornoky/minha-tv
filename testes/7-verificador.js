@@ -2,7 +2,7 @@
 const { servidor, navegador, pagina, placar } = require('./util');
 const { ok, secao, fim } = placar('VERIFICADOR');
 const PORTA = 8775, URL = `http://localhost:${PORTA}/verificar.html`;
-const APAGADO = 'Lu3V0ySM4lY', BLOQUEADO = 'DjPtwYunRq4', CAIU = 'EHlZEcy24q8';
+const APAGADO = 'Lu3V0ySM4lY', BLOQUEADO = 'CXbe4M-A70I', CAIU = 'EHlZEcy24q8';
 // player falso para o plano B: decide o resultado pelo código do vídeo
 const YT_B = `window.YT = { Player: function (el, o) { const self = this; let id = o.videoId;
   const decide = () => setTimeout(() => { if (id === '${APAGADO}') o.events.onError({ data: 100 }); else if (id === '${BLOQUEADO}') o.events.onError({ data: 150 }); else o.events.onStateChange({ data: 1 }); }, 5);

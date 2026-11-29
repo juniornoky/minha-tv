@@ -67,6 +67,8 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
   16:9 que é uma gravação 4:3 com faixas pretas dos lados). Gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa
   preta em cima e embaixo; as faixas laterais da "janela" ficam fora. O título e o logo do YouTube ficam numa faixa escondida
   em cima e embaixo do vídeo. Vídeo que não está no `formatos.js` (como os de "Meus vídeos") é medido sozinho.
+- **No celular,** os primeiros ~2,5 segundos de cada vídeo ficam no chiado (o som já começa): é quando o YouTube do
+  iPhone mostra o botão de pausa e o título por cima da imagem. Depois a imagem aparece limpa.
 - **Começa sozinho:** ao ligar a TV e ao trocar de canal o vídeo começa sem precisar apertar play. Alguns navegadores
   (principalmente iPhone/Safari) só deixam um vídeo começar **com som** depois de um toque; nesse caso ele começa **sem som**
   e aparece **"🔇 Toque para ligar o som"**. Um toque em qualquer botão (ou no aviso) liga o som, e daí em diante tudo começa com som.
@@ -125,7 +127,8 @@ Tudo fica no `catalogo.js`:
 - `rotulo`: texto do botão de cada TV ("Anos 90" e "Anos 2000").
 - `marca`: o nome escrito na frente da TV.
 - `nome` e `num` de cada canal.
-- Em cada vídeo: `dias`, `h` (horário), `kids`, `musica` e `intervalo` (explicado no começo do arquivo).
+- Em cada vídeo: `dias`, `h` (horário), `kids`, `musica`, `intervalo` e `d` (duração em segundos, para a grade Ao Vivo
+  ser igual em todo aparelho desde a primeira visita) — explicado no começo do arquivo.
 
 > Por que não "TV 90"? É o nome de outro site (tv90.com.br). Se você publicar com o mesmo nome, pode confundir as pessoas e dar problema com o dono. Escolha um nome seu.
 > Os nomes das emissoras aparecem só como texto, sem logotipos, e a TV desenhada não usa logo de nenhuma marca.
@@ -155,7 +158,7 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 15 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 16 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
@@ -165,8 +168,9 @@ a estabilidade (nenhum botão repetido, todos os botões em todos os estados, um
 memória do navegador bloqueada ou cheia, toques rápidos seguidos), a "cara de TV" (imagem inteira em cada formato e
 tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco), uma bateria final que confere pelos
 pixels da tela que a imagem aparece de verdade (na TV do site, na Smart TV com as teclas do controle e ligando pelo
-celular, em todos os caminhos) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive se o `formatos.js` bate com o formato
-de cada um (precisa de internet; sem internet ele é pulado).
+celular, em todos os caminhos), uma bateria profunda do iPhone (o YouTube de verdade herdando a classe do player,
+o botão do YouTube por cima da imagem no começo do vídeo, o iPhone pausando vídeo com som, 4G lento e engasgando) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
+que o dono não deixa passar fora do YouTube), se o `formatos.js` bate com o formato e se a duração (`d`) bate com a de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
 ```
@@ -175,5 +179,5 @@ npm install
 npx playwright install chromium
 node rodar-tudo.js
 ```
-Nos grupos 3 a 11 e 13 a 15 o YouTube é trocado por um falso (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
+Nos grupos 3 a 11 e 13 a 16 o YouTube é trocado por um falso (que imita também o jeito do iPhone) (para testar sem depender da internet). O grupo 12 confere os vídeos reais;
 no navegador, o `verificar.html` faz a mesma conferência.

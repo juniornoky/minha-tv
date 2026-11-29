@@ -12,7 +12,7 @@ const cfg = (c) => `window.__ytConfig = ${JSON.stringify(c)};`;
   try {
     secao('Navegador bloqueia o play automático:');
     let p = await pagina(b, { antes: cfg({ nuncaToca: true }) });
-    await p.goto(URL); await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(5800);
+    await p.goto(URL); await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(7300);
     ok(await p.locator('.tela.precisa-toque').count() === 1 && await p.locator('.toque').isVisible(), 'tenta começar sem som e, se nem assim der, aparece "Toque para assistir"');
     const playsAntes = await p.evaluate(() => __yt.plays);
     await p.click('.toque'); await p.waitForTimeout(200);

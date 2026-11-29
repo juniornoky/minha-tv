@@ -144,6 +144,10 @@
   let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
   let mudoAuto = false;      // o navegador não deixou começar COM som: o vídeo começa sem som até o próximo toque
   let pausouEm = 0;          // quando o vídeo parou sozinho (celular pausou, aba escondida): TV ao vivo não pausa
+  // Celular e tablet: no começo de cada vídeo o YouTube mostra por uns segundos o botão do meio (pausa/play), o título
+  // e o logo POR CIMA da imagem. Nesses segundos a tela continua no chiado (o som do programa já começa).
+  const TOQUE = !!(window.matchMedia && matchMedia('(hover: none) and (pointer: coarse)').matches);
+  const AQUECIMENTO = TOQUE ? 2600 : 0;
   let atual = null;          // o que está passando
   let ultimoFim = null;      // proteção contra repetir um vídeo que acabou de terminar
   let timers = {};
@@ -501,7 +505,7 @@
   function sintonizar(fim) {
     if (!ligada) return;
     const automatico = fim === true;       // acabou um programa e entra o próximo, sem ninguém mexer
-    clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco);
+    clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco); clearTimeout(timers.revela);
     el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
     pausouEm = 0;
     if (automatico) { el.tela.classList.add('corte'); chiar(false); }   // como na TV: um corte rápido para o preto
@@ -558,7 +562,7 @@
         return;
       }
       el.tela.classList.add('precisa-toque');
-    }, 2500);
+    }, tentativa === 0 && !mudoAuto ? 4000 : 2500);   // 4 s: internet lenta não é bloqueio de som
   }
   const emToque = () => !!(navigator.userActivation && navigator.userActivation.isActive);
   // Chamado dentro de um toque ou tecla: é o momento em que o navegador deixa o som voltar.
@@ -583,10 +587,13 @@
     if (e.data === S.PLAYING) {
       if (atual) atual.tocando = true;
       clearTimeout(timers.fraco);
-      el.tela.classList.remove('precisa-toque', 'corte', 'sinal-fraco', 'pausado');
+      el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
       pausouEm = 0; clearTimeout(timers.retoma);
-      chiar(false);
-      mostrarSemSom();
+      som.chiado(false);                                  // o som do programa entra na hora
+      if (AQUECIMENTO && atual && !atual.revelado) {      // a imagem aparece quando o YouTube esconder os botões dele
+        clearTimeout(timers.revela);
+        timers.revela = setTimeout(revelar, AQUECIMENTO);
+      } else revelar();
       aprender();
       vigiarFim();
     } else if (e.data === S.ENDED) {
@@ -594,14 +601,29 @@
     } else if (e.data === S.BUFFERING && atual && atual.tocando) {
       // a internet engasgou no meio do programa: em vez da bolinha do YouTube, "sinal fraco" (chiado sem som)
       clearTimeout(timers.fraco);
-      timers.fraco = setTimeout(() => { if (ligada && el.tela) { el.tela.classList.add('sinal-fraco'); if (!chiadoRAF) desenharChiado(); } }, 500);
+      timers.fraco = setTimeout(() => { if (ligada && el.tela) { el.tela.classList.add('sinal-fraco'); if (!chiadoRAF) desenharChiado(); } }, 1500);
     } else if (e.data === S.PAUSED && atual && atual.tocando) {
       // TV não tem pausa: algo pausou o vídeo (o celular, a aba escondida): cobre a tela e volta a tocar
       if (!pausouEm) pausouEm = Date.now();
       el.tela.classList.add('pausado');
       if (!chiadoRAF) desenharChiado();
-      if (document.visibilityState !== 'hidden') retomar();
+      if (document.visibilityState === 'hidden') return;
+      // pausou de novo logo depois de voltar: é o iPhone barrando o som — volta direto SEM som (sem ficar em ciclo)
+      if (Date.now() - (atual.retomadoEm || 0) < 3000 && !mudoAuto && !est.mudo && est.volume > 0) {
+        mudoAuto = true; pausouEm = 0;
+        try { player.mute(); player.playVideo(); } catch (err) {}
+        return;
+      }
+      retomar();
     }
+  }
+
+  function revelar() {
+    if (!ligada || !el.tela) return;
+    if (atual) atual.revelado = true;
+    el.tela.classList.remove('corte');
+    chiar(false);
+    mostrarSemSom();
   }
 
   // Volta a tocar depois de uma pausa que ninguém pediu. No Ao Vivo, depois de mais de 4 s parado,
@@ -611,12 +633,19 @@
     const parado = pausouEm ? Date.now() - pausouEm : 0;
     pausouEm = 0;
     if (est.modo === 'aovivo' && parado > 4000) { el.tela.classList.remove('pausado'); sintonizar(); return; }
+    atual.retomadoEm = Date.now();
     try { player.playVideo(); } catch (e) {}
     clearTimeout(timers.retoma);
-    timers.retoma = setTimeout(() => {   // não voltou a tocar (o navegador não deixou): mensagem de "sem sinal"
-      let s = -1; try { s = player.getPlayerState(); } catch (e) {}
-      if (ligada && s !== 1 && el.tela.classList.contains('pausado')) el.tela.classList.add('precisa-toque');
-    }, 2500);
+    const tocando = () => { let s = -1; try { s = player.getPlayerState(); } catch (e) {} return s === 1; };
+    timers.retoma = setTimeout(() => {
+      if (!ligada || tocando() || !el.tela.classList.contains('pausado')) return;
+      // o navegador não deixou voltar COM som (iPhone): volta SEM som, com o aviso "Toque para ligar o som"
+      if (!est.mudo && est.volume > 0) mudoAuto = true;
+      try { player.mute(); player.playVideo(); } catch (e) {}
+      timers.retoma = setTimeout(() => {   // nem sem som: aí sim "sem sinal — toque na tela"
+        if (ligada && !tocando() && el.tela.classList.contains('pausado')) el.tela.classList.add('precisa-toque');
+      }, 2500);
+    }, 1500);
   }
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState !== 'visible' || !ligada || !player || !atual || !atual.tocando) return;
