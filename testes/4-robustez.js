@@ -30,6 +30,40 @@ const cfg = (c) => `window.__ytConfig = ${JSON.stringify(c)};`;
     ok(await p.locator('.tv').count() === 1, 'continua uma TV só');
     semErros(p, 'YouTube lento');
 
+    secao('Erro passageiro × erro permanente (o que deixou canais "sem sinal" no iPhone):');
+    {
+      const q = await pagina(b);
+      await q.goto(URL); await q.click('.botoeira [data-acao=liga]'); await q.waitForTimeout(700);
+      await q.evaluate(() => { window.__ytCodigoErro = 5; window.__ytErroProximo = true; document.querySelector('.botoeira [data-acao="canal+"]').click(); });
+      await q.waitForTimeout(1200);
+      const r5 = await q.evaluate(() => ({ id: window.__ytErro, mem: JSON.parse(localStorage.getItem('minhatv:ruins') || '{}'), s: __player.getPlayerState() }));
+      ok(!r5.mem[r5.id] && r5.s === 1, 'erro passageiro (5, internet ou player): pula o vídeo, NÃO guarda como quebrado e o próximo passa');
+      await q.evaluate(() => { window.__ytCodigoErro = 150; window.__ytErroProximo = true; document.querySelector('.botoeira [data-acao="canal+"]').click(); });
+      await q.waitForTimeout(1200);
+      const r150 = await q.evaluate(() => ({ id: window.__ytErro, mem: JSON.parse(localStorage.getItem('minhatv:ruins') || '{}') }));
+      ok(!!r150.mem[r150.id], 'erro permanente (150, o dono não deixa): guarda para não tentar de novo');
+      semErros(q, 'erros passageiros');
+      await q.context().close();
+      const todos02 = await (async () => { const t = await pagina(b); await t.goto(URL); const ids = await t.evaluate(() => window.MINHA_TV.tvs[0].canais[0].videos.map((v) => v.id)); await t.context().close(); return ids; })();
+      const marcados = JSON.stringify(Object.fromEntries(todos02.map((id) => [id, Date.now()])));
+      let v = await pagina(b, { antes: `if (!sessionStorage.getItem('x')) { sessionStorage.setItem('x', 1); localStorage.setItem('minhatv:ruins', '${marcados}'); }` });
+      await v.goto(URL); await v.waitForTimeout(400);
+      ok(await v.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('minhatv:ruins') || '{}')).length === 0), 'memória antiga (todos os vídeos do canal marcados por erros passados) é limpa ao abrir');
+      await v.click('.botoeira [data-acao=liga]'); await v.waitForTimeout(800);
+      ok(await v.evaluate(() => window.__player && __player.getPlayerState() === 1) && !(await v.textContent('.osd-msg')).includes('SEM SINAL'), 'e o canal volta a passar');
+      await v.context().close();
+      v = await pagina(b, { antes: `localStorage.setItem('minhatv:ruinsVersao', '2'); localStorage.setItem('minhatv:ruins', '${marcados}');` });
+      for (const modo of ['aovivo', 'classico']) {
+        await v.evaluate((m) => localStorage.setItem('minhatv:estado:anos90', JSON.stringify({ modo: m })), modo).catch(() => {});
+        await v.goto(URL); await v.waitForTimeout(400);
+        await v.evaluate((m) => localStorage.setItem('minhatv:estado:anos90', JSON.stringify({ modo: m })), modo); await v.reload(); await v.waitForTimeout(400);
+        await v.click('.botoeira [data-acao=liga]'); await v.waitForTimeout(800);
+        ok(await v.evaluate(() => window.__player && __player.getPlayerState() === 1) && !(await v.textContent('.osd-msg')).includes('SEM SINAL'), `${modo}: canal com TODOS os vídeos marcados tenta de novo e passa (nunca "sem sinal" por erro antigo)`);
+      }
+      semErros(v, 'todos marcados');
+      await v.context().close();
+    }
+
     secao('Todos os vídeos com erro:');
     p = await pagina(b, { antes: cfg({ erroSempre: true }) });
     await p.goto(URL); await p.click('.botoeira [data-acao=liga]'); await p.waitForTimeout(6000);

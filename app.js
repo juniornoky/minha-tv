@@ -34,9 +34,14 @@
   let doArquivo = limparExtras(null);                       // vídeos do arquivo meus-videos.json (se existir)
   const titulos = MEM.ler('titulos', {});                   // títulos descobertos no YouTube
   const duracoes = MEM.ler('duracoes', {});                 // durações descobertas pelo player
-  const ruins = MEM.ler('ruins', {});                       // vídeos que deram erro (id -> quando)
+  const ruins = MEM.ler('ruins', {});                       // vídeos com erro PERMANENTE (apagado, dono não deixa) -> quando
   const TRES_DIAS = 3 * 24 * 3600e3;
-  Object.keys(ruins).forEach((id) => { if (Date.now() - ruins[id] > TRES_DIAS) delete ruins[id]; });
+  // versões antigas guardavam qualquer erro (até internet oscilando) e canais inteiros ficavam "sem sinal": limpa uma vez
+  if (MEM.ler('ruinsVersao', 0) !== 2) { Object.keys(ruins).forEach((id) => delete ruins[id]); MEM.gravar('ruins', ruins); MEM.gravar('ruinsVersao', 2); }
+  Object.keys(ruins).forEach((id) => { if (!Number.isFinite(ruins[id]) || Date.now() - ruins[id] > TRES_DIAS) delete ruins[id]; });
+  const pulosAgora = {};                                    // erro passageiro (internet, player): pula só por 10 min, sem guardar
+  // vídeos a pular agora: os com erro permanente + os com erro passageiro recente
+  const pulados = () => { const r = Object.assign({}, ruins), t = Date.now(); Object.keys(pulosAgora).forEach((id) => { if (t - pulosAgora[id] < 600e3) r[id] = pulosAgora[id]; }); return r; };
 
   function limparExtras(j) {
     const out = { adicionados: {}, escondidos: [], duracoes: {} };
@@ -143,6 +148,7 @@
   let player = null, playerPronto = false, ligada = false;
   let semYT = false;         // YouTube não carregou (sem internet ou numa prévia que bloqueia o YouTube)
   let mudoAuto = false;      // o navegador não deixou começar COM som: o vídeo começa sem som até o próximo toque
+  let errosSeguidos = 0;     // erros um atrás do outro sem nenhum vídeo tocar (para não ficar em ciclo)
   let pausouEm = 0;          // quando o vídeo parou sozinho (celular pausou, aba escondida): TV ao vivo não pausa
   // Celular e tablet: nos primeiros ~4 s de cada vídeo o YouTube mostra o botão de pausa "‖" no MEIO da imagem.
   // A imagem e o som entram juntos, e um selo com o canal (como o letreiro da TV) cobre só o meio nesse tempo.
@@ -182,7 +188,8 @@
       listas[modo] = G.embaralhar(todos, Math.random());
       posLista[modo] = 0;
     }
-    return listas[modo].filter((v) => !ruins[v.id]);
+    const p = pulados(), bons = listas[modo].filter((v) => !p[v.id]);
+    return bons.length ? bons : listas[modo];
   }
 
   // TV aberta e TV a cabo: CH ▲▼ anda dentro da faixa; o botão CABO troca de faixa.
@@ -485,7 +492,9 @@
       return { video: lista[i], inicio: 0, origem: lista[i].origem };
     }
     if (modo === 'classico') {
-      const ok = canal.videos.filter((v) => !ruins[v.id]);
+      const p = pulados();
+      let ok = canal.videos.filter((v) => !p[v.id]);
+      if (!ok.length) ok = canal.videos;            // todos marcados: tenta de novo (nunca "sem sinal" por erro antigo)
       if (!ok.length) return null;
       const progs = ok.filter((v) => !v.intervalo), ints = ok.filter((v) => v.intervalo);
       const ultimo = atual && atual.video.id;
@@ -495,7 +504,8 @@
       const d = duracoesTodas()[video.id];
       return { video, inicio: !fim && d > 300 ? Math.floor(Math.random() * d * 0.6) : 0 };
     }
-    const prog = G.programacao(era, canal, Date.now(), { ruins, duracoes: duracoesTodas() });
+    let prog = G.programacao(era, canal, Date.now(), { ruins: pulados(), duracoes: duracoesTodas() });
+    if (!prog) prog = G.programacao(era, canal, Date.now(), { duracoes: duracoesTodas() });   // todos marcados: tenta de novo
     if (!prog) return null;
     let video = prog.video, inicio = prog.inicio;
     const acabouAgora = ultimoFim && ultimoFim.id === video.id && Date.now() - ultimoFim.quando < 6000;
@@ -503,8 +513,9 @@
     return { video, inicio };
   }
 
-  function sintonizar(fim) {
+  function sintonizar(fim, porErro) {
     if (!ligada) return;
+    if (!porErro) errosSeguidos = 0;
     const automatico = fim === true;       // acabou um programa e entra o próximo, sem ninguém mexer
     clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco); clearTimeout(timers.revela);
     el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado', 'com-selo');
@@ -587,6 +598,7 @@
     const S = YT.PlayerState;
     if (e.data === S.PLAYING) {
       if (atual) atual.tocando = true;
+      errosSeguidos = 0;
       clearTimeout(timers.fraco);
       el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado');
       pausouEm = 0; clearTimeout(timers.retoma);
@@ -699,13 +711,22 @@
     } catch (e) {}
   }
 
-  function aoErro() {
+  // 100 = apagado ou particular · 101/150 = o dono não deixa passar fora do YouTube: esses ficam guardados por 3 dias.
+  // Os outros (2, 5…) costumam ser passageiros (internet, o celular interrompendo): o vídeo é pulado só agora.
+  function aoErro(e) {
     if (!atual) return;
-    const id = atual.video.id;
-    ruins[id] = Date.now(); MEM.gravar('ruins', ruins);
-    aviso('Esse vídeo saiu do YouTube ou não pode passar aqui. Pulando…');
+    const id = atual.video.id, codigo = e && e.data;
+    if ([100, 101, 150].includes(codigo)) { ruins[id] = Date.now(); MEM.gravar('ruins', ruins); aviso('Esse vídeo saiu do YouTube ou não pode passar aqui. Pulando…'); }
+    else pulosAgora[id] = Date.now();
     clearTimeout(timers.erro);
-    timers.erro = setTimeout(sintonizar, 500);
+    // tentou todos os vídeos do canal e nenhum passou: para e avisa (em vez de ficar tentando para sempre)
+    const total = emLista() ? (listas[est.modo] || []).length : canais[est.canal].videos.length;
+    if (++errosSeguidos >= Math.max(3, total)) {
+      atual = null; el.tela.classList.remove('corte', 'com-selo'); chiar(true); som.chiado(false);
+      mensagem('SEM SINAL\nNenhum vídeo deste canal está passando agora. Troque de canal.');
+      return;
+    }
+    timers.erro = setTimeout(() => sintonizar(false, true), 500);
   }
 
   /* ---------- canal, volume, números ---------- */
@@ -958,13 +979,13 @@
     $('#guiaTitulo').textContent = 'Guia · ' + tvCfg(era).rotulo;
     $('#guiaPeriodo').textContent = 'Ao vivo agora: ' + NOMES_DIA[d.dia] + ', ' + hora + '. ' +
       (est.modo === 'aovivo' ? 'Toque num canal para assistir.' : 'Você está no modo ' + modoNome(est.modo) + '; tocar num canal volta para o Ao Vivo.');
-    const opc = { ruins, duracoes: duracoesTodas() };
+    const opc = { ruins: pulados(), duracoes: duracoesTodas() };
     const abas = $('#guiaAbas');
     abas.hidden = !temCabo();
     abas.querySelectorAll('[data-faixa]').forEach((b) => b.setAttribute('aria-pressed', b.dataset.faixa === guiaFaixa ? 'true' : 'false'));
     $('#guiaLista').innerHTML = canais.map((c, i) => {
       if (temCabo() && faixaDe(c) !== guiaFaixa) return '';
-      const pr = G.programacao(era, c, agora, opc);
+      const pr = G.programacao(era, c, agora, opc) || G.programacao(era, c, agora, { duracoes: opc.duracoes });
       const dep = G.depois(era, c, agora, opc);
       return `<li class="${i === est.canal && !emLista() ? 'atual' : ''}"><button type="button" data-canal="${i}">
         <span class="g-num">${escHtml(c.num)}</span>

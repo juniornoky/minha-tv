@@ -49,7 +49,7 @@ window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
       __yt.loads.push(o); self._vid = o.videoId; self._ini = cfg.comecaEm != null ? cfg.comecaEm : (o.startSeconds || 0); self._s = cfg.demoraCarregar ? -1 : 3;
       if (cfg.antesDoCorte != null) { const d = self.getDuration(), c = d <= 25 ? 0.6 : d <= 90 ? 3 : d <= 300 ? 10 : 20; self._ini = Math.max(0, d - c - cfg.antesDoCorte); }
       setTimeout(() => { if (!vivo) return;
-        if (cfg.erroSempre || window.__ytErroProximo) { window.__ytErroProximo = false; window.__ytErro = o.videoId; opts.events.onError({ data: 150 }); return; }
+        if (cfg.erroSempre || window.__ytErroProximo) { window.__ytErroProximo = false; window.__ytErro = o.videoId; opts.events.onError({ data: window.__ytCodigoErro || cfg.codigoErro || 150 }); return; }
         if (cfg.nuncaToca) { self._s = -1; return; }
         if (cfg.bloqueiaSom && !__yt.muted && !liberado) { self._s = -1; return; }
         tocar(); }, (cfg.atrasoToca || 120) + (cfg.demoraCarregar || 0)); };

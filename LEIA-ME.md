@@ -114,7 +114,10 @@ Escolha um:
 Também dá para editar direto o arquivo `catalogo.js` (as explicações estão no começo dele).
 
 ## Vídeo saiu do YouTube?
-A TV pula sozinha os vídeos que deram erro. Para ver a lista completa, abra **verificar.html** no mesmo endereço do site
+A TV pula sozinha os vídeos que deram erro. Só fica guardado (por 3 dias) o vídeo que o YouTube diz que saiu do ar
+ou não pode passar fora do site dele. Uma falha passageira (internet caiu, player engasgou) faz pular só aquela vez.
+Se todos os vídeos de um canal estiverem marcados, a TV ignora as marcas e tenta de novo. Se nenhum passar, ela mostra
+"SEM SINAL" e para de tentar. Para ver a lista completa, abra **verificar.html** no mesmo endereço do site
 (ou pelo link no painel "Meus vídeos") e toque em **Verificar agora**. Ela confere todos os vídeos e mostra quais foram
 apagados ou estão bloqueados fora do YouTube, com o link de cada um. Vale rodar de vez em quando.
 
