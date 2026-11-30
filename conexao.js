@@ -3,11 +3,14 @@
   --------------------
   O celular vira o controle remoto da TV. Não precisa de servidor próprio:
   a TV e o celular se encontram num servidor de mensagens público e gratuito (MQTT),
-  usando um código de 4 números. Se um servidor estiver fora do ar, tenta o próximo.
+  usando um código de 4 números. A TV entra em todos os servidores que conseguir, e o celular
+  procura em todos ao mesmo tempo: se um estiver fora do ar ou lento, os outros resolvem.
 
   Tópicos (prefixo minhatv/v1/<código>/):
     tv     → a TV avisa que está no ar (fica guardado no servidor, renovado a cada minuto)
-    cmd    → comandos do celular para a TV
+    cmd    → comandos do celular para a TV ("ping" = tem alguém aí? · a TV responde em "oi")
+    oi     → resposta AO VIVO da TV ao ping: é assim que o celular sabe que a TV está ligada
+             (sem depender do relógio da TV, que em TV box costuma estar errado)
     estado → o que a TV está mostrando (para o celular exibir)
 */
 (function (raiz) {
@@ -96,92 +99,139 @@
 
   const aleatorio = (n) => Array.from(crypto.getRandomValues(new Uint8Array(n)), (b) => (b % 36).toString(36)).join('');
   const ler = (msg) => { try { return msg ? JSON.parse(msg) : null; } catch (e) { return null; } };
-
-  // Espera a presença guardada de uma TV (ou nada) por alguns instantes.
-  function presenca(cli, codigo, espera) {
-    return new Promise((ok) => {
-      const topico = PREFIXO + codigo + '/tv';
-      const fim = (v) => { clearTimeout(t); cli.cancelar(topico); ok(v); };
-      const t = setTimeout(() => fim(null), espera);
-      cli.assinar(topico, (msg) => { const p = ler(msg); fim(p && p.t ? p : null); });
-    });
-  }
   const viva = (p, meuId) => p && p.id !== meuId && Math.abs(Date.now() - p.t) < VALIDADE;
 
-  async function primeiroServidor(idCliente, preferido) {
-    const ordem = SERVIDORES.map((_, i) => i);
-    if (preferido > 0 && preferido < SERVIDORES.length) { ordem.splice(preferido, 1); ordem.unshift(preferido); }
-    for (const i of ordem) {
-      try { return { cli: await conectar(SERVIDORES[i], idCliente), indice: i }; } catch (e) { /* tenta o próximo */ }
-    }
-    throw new Error('sem servidor de mensagens');
+  // "Tem uma TV com este código aí?": manda um ping e espera a TV responder AO VIVO no tópico "oi".
+  // Não depende do relógio da TV (TV box costuma estar com a hora ou o fuso errado) nem do servidor
+  // guardar mensagens. aceitarPresenca: também conta a presença guardada com hora recente (usado pela
+  // TV para não pegar o código de outra TV com a página antiga, que ainda não responde ao ping).
+  function procurarTV(cli, codigo, meuId, espera, aceitarPresenca) {
+    return new Promise((ok) => {
+      const base = PREFIXO + codigo + '/', n = aleatorio(10);
+      let rep = null;
+      const fim = (v) => { clearTimeout(t); clearInterval(rep); cli.cancelar(base + 'oi'); if (aceitarPresenca) cli.cancelar(base + 'tv'); ok(v); };
+      const t = setTimeout(() => fim(false), espera);
+      cli.assinar(base + 'oi', (msg) => { const j = ler(msg); if (j && j.n === n && j.id !== meuId) fim(true); });
+      if (aceitarPresenca) cli.assinar(base + 'tv', (msg) => { if (viva(ler(msg), meuId)) fim(true); });
+      const perguntar = () => cli.publicar(base + 'cmd', { c: 'ping', n, de: meuId });
+      perguntar(); rep = setInterval(perguntar, 700);
+    });
   }
 
   /* ---------- lado da TV ---------- */
-  // opc: { anterior: {codigo, id, servidor}, aoComando(c, g), aoCair() }
+  // A TV entra em TODOS os servidores que conseguir, ao mesmo tempo: o celular acha a TV em qualquer um
+  // (útil quando o celular está noutra rede, ou um servidor público está lento ou fora do ar).
+  // opc: { anterior: {codigo, id}, aoComando(c, g), aoCair() }
   async function abrirTV(opc) {
     opc = opc || {};
     const ant = opc.anterior || {};
     const meuId = ant.id && /^tv-[a-z0-9]{10}$/.test(ant.id) ? ant.id : 'tv-' + aleatorio(10);
-    const { cli, indice } = await primeiroServidor(meuId, ant.servidor | 0);
+    const tentativas = SERVIDORES.map((url, i) => conectar(url, meuId, 8000).then((cli) => ({ cli, i }), () => null));
+    // espera o primeiro servidor responder e dá mais um instante para os outros
+    const prontos = [];
+    await new Promise((ok) => {
+      let faltam = tentativas.length, t = null;
+      tentativas.forEach((pr) => pr.then((r) => {
+        faltam--;
+        if (r) { prontos.push(r); if (!t) t = setTimeout(ok, 1200); }
+        if (!faltam) { clearTimeout(t); ok(); }
+      }));
+    });
+    if (!prontos.length) throw new Error('sem servidor de mensagens');
     let codigo = null;
+    const livre = async (c) => !(await Promise.all(prontos.map((r) => procurarTV(r.cli, c, meuId, 900, true)))).some(Boolean);
     for (let k = 0; k < 8 && !codigo; k++) {
       const c = k === 0 && /^\d{4}$/.test(ant.codigo || '') ? ant.codigo : String(1000 + Math.floor(Math.random() * 9000));
-      if (!viva(await presenca(cli, c, 900), meuId)) codigo = c;
+      if (await livre(c)) codigo = c;
     }
-    if (!codigo) { cli.sair(); throw new Error('nenhum código livre'); }
+    if (!codigo) { prontos.forEach((r) => r.cli.sair()); throw new Error('nenhum código livre'); }
     const base = PREFIXO + codigo + '/';
-    const anunciar = () => cli.publicar(base + 'tv', { t: Date.now(), id: meuId }, true);
-    anunciar();
-    const renovar = setInterval(anunciar, 60e3);
-    cli.assinar(base + 'cmd', (msg) => {
-      const j = ler(msg);
-      if (j && typeof j.c === 'string' && j.c.length < 20 && opc.aoComando) opc.aoComando(j.c, typeof j.g === 'string' ? j.g.slice(0, 20) : '', String(j.de || '').slice(0, 20));
-    });
-    let fechada = false;
+    const ativos = new Map();      // servidor -> cliente
+    let fechada = false, ultimoEstado = null, renovar = null;
+    const anunciar = (cli) => cli.publicar(base + 'tv', { t: Date.now(), id: meuId }, true);
+    const religar = (i, depois) => setTimeout(() => {
+      if (fechada || ativos.has(i)) return;
+      conectar(SERVIDORES[i], meuId, 8000).then((cli) => { if (fechada || ativos.has(i)) cli.sair(); else entrarNo(cli, i); }, () => religar(i, 60e3));
+    }, depois);
+    function entrarNo(cli, i) {
+      ativos.set(i, cli);
+      anunciar(cli);
+      cli.assinar(base + 'cmd', (msg) => {
+        const j = ler(msg);
+        if (!j || typeof j.c !== 'string' || j.c.length >= 20) return;
+        if ((j.c === 'ping' || j.c === 'hello') && typeof j.n === 'string') cli.publicar(base + 'oi', { n: j.n.slice(0, 20), id: meuId });
+        if (j.c === 'ping') return;    // só "tem alguém aí?": não é um comando
+        if (opc.aoComando) opc.aoComando(j.c, typeof j.g === 'string' ? j.g.slice(0, 20) : '', String(j.de || '').slice(0, 20));
+      });
+      if (ultimoEstado) cli.publicar(base + 'estado', ultimoEstado, true);
+      cli.aoCair = () => {
+        ativos.delete(i);
+        if (fechada) return;
+        if (ativos.size) { religar(i, 5000); return; }          // ainda está em outro servidor: volta a este depois
+        fechada = true; clearInterval(renovar);                  // caiu de todos: quem abriu a sala decide o que fazer
+        if (opc.aoCair) opc.aoCair();
+      };
+    }
+    prontos.forEach((r) => entrarNo(r.cli, r.i));
+    // servidores que responderam depois (ou não responderam: tenta de novo mais tarde)
+    tentativas.forEach((pr, i) => pr.then((r) => {
+      if (r && prontos.includes(r)) return;
+      if (!r) { religar(i, 60e3); return; }
+      if (fechada || ativos.has(i)) r.cli.sair(); else entrarNo(r.cli, i);
+    }));
+    renovar = setInterval(() => ativos.forEach(anunciar), 60e3);
     const sala = {
-      codigo, id: meuId, servidor: indice,
-      link(paginaBase) { return paginaBase + 'controle.html?c=' + codigo + (indice ? '&s=' + indice : ''); },
-      estado(obj) { cli.publicar(base + 'estado', Object.assign({ t: Date.now() }, obj), true); },
+      codigo, id: meuId, servidor: Math.min(...prontos.map((r) => r.i)),
+      link(paginaBase) { return paginaBase + 'controle.html?c=' + codigo + (sala.servidor ? '&s=' + sala.servidor : ''); },
+      estado(obj) { ultimoEstado = Object.assign({ t: Date.now() }, obj); ativos.forEach((cli) => cli.publicar(base + 'estado', ultimoEstado, true)); },
       fechar() {
         if (fechada) return; fechada = true;
         clearInterval(renovar);
-        cli.publicar(base + 'tv', '', true); cli.publicar(base + 'estado', '', true);
-        cli.sair();
+        ativos.forEach((cli) => { cli.publicar(base + 'tv', '', true); cli.publicar(base + 'estado', '', true); cli.sair(); });
+        ativos.clear();
       }
     };
-    cli.aoCair = () => { clearInterval(renovar); fechada = true; if (opc.aoCair) opc.aoCair(); };
     return sala;
   }
 
   /* ---------- lado do celular ---------- */
-  // opc: { servidor, aoEstado(estado|null), aoSumir(), aoCair() }
-  async function entrar(codigo, opc) {
+  // Procura a TV em todos os servidores AO MESMO TEMPO e fica com o primeiro em que ela responder.
+  // opc: { aoEstado(estado|null), aoSumir(), aoCair() }
+  function entrar(codigo, opc) {
     opc = opc || {};
-    if (!/^\d{4}$/.test(codigo)) throw Object.assign(new Error('código inválido'), { tipo: 'codigo' });
-    const meuId = 'cel-' + aleatorio(10);
-    const ordem = SERVIDORES.map((_, i) => i);
-    const pref = opc.servidor | 0;
-    if (pref > 0 && pref < SERVIDORES.length) { ordem.splice(pref, 1); ordem.unshift(pref); }
-    let algumServidor = false;
-    for (const i of ordem) {
-      let cli;
-      try { cli = await conectar(SERVIDORES[i], meuId); } catch (e) { continue; }
-      algumServidor = true;
-      if (!viva(await presenca(cli, codigo, 2500), meuId)) { cli.sair(); continue; }
-      const base = PREFIXO + codigo + '/';
-      cli.assinar(base + 'estado', (msg) => { if (opc.aoEstado) opc.aoEstado(ler(msg)); });
-      cli.assinar(base + 'tv', (msg) => { if (!msg && opc.aoSumir) opc.aoSumir(); });
-      cli.aoCair = () => { if (opc.aoCair) opc.aoCair(); };
-      const ctrl = {
-        codigo, servidor: i,
-        enviar(c, g) { return cli.publicar(base + 'cmd', { c, g: g == null ? '' : String(g), de: meuId }); },
-        sair() { cli.sair(); }
+    if (!/^\d{4}$/.test(codigo)) return Promise.reject(Object.assign(new Error('código inválido'), { tipo: 'codigo' }));
+    const meuId = 'cel-' + aleatorio(10), base = PREFIXO + codigo + '/';
+    return new Promise((ok, falha) => {
+      let faltam = SERVIDORES.length, algumServidor = false, feito = false;
+      const abertos = [];
+      const desistiu = () => {
+        if (--faltam > 0 || feito) return;
+        feito = true;
+        falha(Object.assign(new Error(algumServidor ? 'código não encontrado' : 'sem conexão'), { tipo: algumServidor ? 'codigo' : 'rede' }));
       };
-      ctrl.enviar('hello');
-      return ctrl;
-    }
-    throw Object.assign(new Error(algumServidor ? 'código não encontrado' : 'sem conexão'), { tipo: algumServidor ? 'codigo' : 'rede' });
+      SERVIDORES.forEach((url, i) => {
+        conectar(url, meuId, 6000).then((cli) => {
+          if (feito) { cli.sair(); return; }
+          algumServidor = true; abertos.push(cli);
+          procurarTV(cli, codigo, meuId, 3500, false).then((achou) => {
+            if (!achou) { cli.sair(); desistiu(); return; }
+            if (feito) { cli.sair(); return; }
+            feito = true;
+            abertos.forEach((o) => { if (o !== cli) o.sair(); });
+            cli.assinar(base + 'estado', (msg) => { if (opc.aoEstado) opc.aoEstado(ler(msg)); });
+            cli.assinar(base + 'tv', (msg) => { if (!msg && opc.aoSumir) opc.aoSumir(); });
+            cli.aoCair = () => { if (opc.aoCair) opc.aoCair(); };
+            const ctrl = {
+              codigo, servidor: i,
+              enviar(c, g) { return cli.publicar(base + 'cmd', { c, g: g == null ? '' : String(g), de: meuId }); },
+              sair() { cli.sair(); }
+            };
+            ctrl.enviar('hello');
+            ok(ctrl);
+          });
+        }, desistiu);
+      });
+    });
   }
 
   raiz.Conexao = { abrirTV, entrar, SERVIDORES };

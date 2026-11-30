@@ -45,6 +45,7 @@
   }
   .cod-in:focus { border-color: var(--acc); }
   .cod-erro { min-height: 1.4em; color: #ff7b7b !important; font-weight: 600; }
+  .cod-erro.neutro { color: #9fd8ff !important; }
   .dlg-codigo .bt-forte { width: 100%; max-width: 230px; }
 </style>
 </head>
@@ -112,7 +113,7 @@
     <button type="submit" class="x" aria-label="Fechar">✕</button>
   </form>
   <p id="codMsg">Na TV, abra o site com <b>/tv</b> no final (ou toque em <b>Celular</b> na barra de baixo). Digite o código de 4 números que aparece lá:</p>
-  <input class="cod-in" id="codigo" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="one-time-code" placeholder="····" aria-label="Código da TV">
+  <input class="cod-in" id="codigo" type="text" inputmode="numeric" pattern="[0-9]*" autocomplete="one-time-code" placeholder="····" aria-label="Código da TV">
   <button type="button" class="bt bt-forte" id="btConectar">Conectar</button>
   <p class="cod-erro" id="codErro" role="status"></p>
 </dialog>
@@ -129,7 +130,8 @@
     gravar(k, v) { try { localStorage.setItem('minhatv:' + k, JSON.stringify(v)); } catch (e) {} },
     apagar(k) { try { localStorage.removeItem('minhatv:' + k); } catch (e) {} }
   };
-  let ctrl = null, estado = null, conectando = false, ultimoSinal = 0, vigia = null, acesa = null, voltas = 0;
+  let ctrl = null, estado = null, ultimoSinal = 0, vigia = null, acesa = null, voltas = 0;
+  let tentativa = 0, tentando = null;   // tentativa atual de conexão (um código novo passa na frente do antigo)
 
   function status(t, ligado) { $('#status').textContent = t; $('#ponto').classList.toggle('on', !!ligado); }
   let avisoT = null;
@@ -156,8 +158,16 @@
     status(`${tv} · ${onde}${e.titulo ? ' — ' + e.titulo : ''}${e.semSom ? ' · 🔇 sem som: toque na TV' : ''}`, true);
   }
 
+  // enquanto procura a TV, a própria janela do código mostra isso (o status de cima fica atrás da janela)
+  function ocupado(codigo) {
+    const bt = $('#btConectar'), e = $('#codErro');
+    bt.disabled = !!codigo; bt.textContent = codigo ? 'Conectando…' : 'Conectar';
+    if (codigo) { e.classList.add('neutro'); e.textContent = 'Procurando a TV ' + codigo + '…'; }
+    else if (e.classList.contains('neutro')) { e.classList.remove('neutro'); e.textContent = ''; }
+  }
   function abrirCodigo(msg) {
     const d = $('#dlgCodigo');
+    $('#codErro').classList.remove('neutro');
     $('#codErro').textContent = msg || '';
     if (!d.open) d.showModal();
     setTimeout(() => { try { $('#codigo').focus(); } catch (e) {} }, 200);
@@ -171,7 +181,7 @@
     if (salvo && voltas < 4) {
       voltas++;
       status('A TV saiu do ar · procurando de novo…', false);
-      setTimeout(() => { if (!ctrl) conectar(salvo.codigo, salvo.servidor, 'volta'); }, 3000);
+      setTimeout(() => { if (!ctrl && !tentando) conectar(salvo.codigo, salvo.servidor, 'volta'); }, 3000);
       return;
     }
     voltas = 0;
@@ -181,21 +191,23 @@
 
   // modo: 'manual' (digitou), 'auto' (última TV usada) ou 'volta' (a TV saiu do ar)
   async function conectar(codigo, servidor, modo) {
-    if (conectando) return;
-    conectando = true;
-    $('#btConectar').disabled = true;
+    if (tentando === codigo) return;            // já está procurando esse mesmo código
+    const minha = ++tentativa; tentando = codigo;
+    ocupado(codigo);
     status('Conectando na TV ' + codigo + '…', false);
+    if (ctrl) { ctrl.sair(); ctrl = null; }
     try {
-      if (ctrl) { ctrl.sair(); ctrl = null; }
-      ctrl = await Conexao.entrar(codigo, {
+      const novo = await Conexao.entrar(codigo, {
         servidor,
         aoEstado: (e) => { ultimoSinal = Date.now(); if (e === null) return; estado = e; mostrarEstado(); },
         aoSumir: tvSumiu,
         aoCair: () => {
           ctrl = null; status('Sem conexão · tentando de novo…', false);
-          setTimeout(() => { const s = MEM.ler('tv'); if (s && !ctrl) conectar(s.codigo, s.servidor, 'volta'); }, 3000);
+          setTimeout(() => { const s = MEM.ler('tv'); if (s && !ctrl && !tentando) conectar(s.codigo, s.servidor, 'volta'); }, 3000);
         }
       });
+      if (minha !== tentativa) { novo.sair(); return; }   // enquanto procurava, a pessoa pediu outro código
+      ctrl = novo;
       ultimoSinal = Date.now(); voltas = 0;
       MEM.gravar('tv', { codigo, servidor: ctrl.servidor, t: Date.now() });
       if ($('#dlgCodigo').open) $('#dlgCodigo').close();
@@ -204,18 +216,18 @@
       manterAcesa(); vigiar();
       mostrarEstado();
     } catch (e) {
-      ctrl = null;
-      if (modo === 'volta' && voltas < 4) { conectando = false; $('#btConectar').disabled = false; tvSumiu(); return; }
+      if (minha !== tentativa) return;             // uma tentativa mais nova está cuidando
+      ctrl = null; tentando = null; ocupado(null);
+      if (modo === 'volta' && voltas < 4) { tvSumiu(); return; }
       voltas = 0;
       status('Toque aqui para conectar na TV', false);
       const msg = e.tipo === 'codigo'
-        ? (modo === 'manual' ? 'Código não encontrado. Confira o número na TV.' : 'A TV que estava conectada não está respondendo. Se ela mostra outro código, digite aqui:')
+        ? (modo === 'manual' ? 'Código não encontrado. Confira o número e se a TV está com o site aberto.' : 'A TV que estava conectada não está respondendo. Se ela mostra outro código, digite aqui:')
         : 'Sem conexão. Confira a internet do celular.';
       if (e.tipo === 'codigo') MEM.apagar('tv');
       abrirCodigo(msg);
     } finally {
-      conectando = false;
-      $('#btConectar').disabled = false;
+      if (minha === tentativa) { tentando = null; ocupado(null); }
     }
   }
 
@@ -258,12 +270,20 @@
   const codigo = $('#codigo');
   const tentar = () => {
     const c = codigo.value.replace(/\D/g, '');
-    if (c.length !== 4) { $('#codErro').textContent = 'Digite os 4 números que aparecem na TV.'; return; }
+    if (c.length !== 4) { $('#codErro').classList.remove('neutro'); $('#codErro').textContent = 'Digite os 4 números que aparecem na TV.'; codigo.focus(); return; }
     $('#codErro').textContent = '';
     conectar(c, 0, 'manual');
   };
-  codigo.addEventListener('input', () => { codigo.value = codigo.value.replace(/\D/g, '').slice(0, 4); $('#codErro').textContent = ''; if (codigo.value.length === 4) tentar(); });
+  // aceita o código colado com texto ou espaço ("Código: 12 34")
+  codigo.addEventListener('input', () => {
+    codigo.value = codigo.value.replace(/\D/g, '').slice(0, 4);
+    if (!tentando) $('#codErro').textContent = '';
+    if (codigo.value.length === 4) tentar();
+  });
   codigo.addEventListener('keydown', (e) => { if (e.key === 'Enter') tentar(); });
+  // tocar no meio do campo não pode colocar o número no meio do código: o cursor vai sempre para o fim
+  const proFim = () => { try { const n = codigo.value.length; codigo.setSelectionRange(n, n); } catch (e) {} };
+  ['focus', 'click', 'pointerup', 'mouseup', 'touchend'].forEach((ev) => codigo.addEventListener(ev, () => { proFim(); setTimeout(proFim, 0); }));
   $('#btConectar').addEventListener('click', tentar);
 
   // começo: link do QR (?c=1234&s=1), última TV usada ou pede o código

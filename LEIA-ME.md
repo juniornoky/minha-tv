@@ -87,7 +87,9 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
   Segurar CH ou VOL repete, a tela do celular não apaga, e se a TV for recarregada o celular reconecta sozinho.
 - No site normal, o botão **Celular** da barra mostra o QR code: dá para usar o celular de controle no computador também.
 - **Como funciona por dentro:** a TV e o celular se encontram num servidor de mensagens público e gratuito (MQTT), sem você
-  precisar de servidor próprio. Se um servidor estiver fora do ar, tenta o próximo (são 3). Esses servidores são gratuitos e
+  precisar de servidor próprio. A TV entra em todos os servidores que conseguir (são 3) e o celular procura nos 3 ao mesmo
+  tempo, então um servidor fora do ar ou lento não atrapalha. O celular só conecta quando a TV responde na hora, por isso
+  funciona mesmo com o relógio da TV errado (comum em TV box) e não "conecta" numa TV que já foi fechada. Esses servidores são gratuitos e
   de uso geral, então podem ficar lentos ou fora do ar de vez em quando; nesse caso o site continua funcionando normalmente,
   só o celular de controle não conecta. Para um uso mais sério, dá para trocar por um servidor próprio no `conexao.js`.
 
@@ -162,7 +164,7 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 16 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 17 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
@@ -173,7 +175,8 @@ memória do navegador bloqueada ou cheia, toques rápidos seguidos), a "cara de 
 tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco), uma bateria final que confere pelos
 pixels da tela que a imagem aparece de verdade (na TV do site, na Smart TV com as teclas do controle e ligando pelo
 celular, em todos os caminhos), uma bateria profunda do iPhone (o YouTube de verdade herdando a classe do player,
-o "‖" do YouTube no meio da imagem no começo do vídeo, imagem e som juntos, o iPhone pausando vídeo com som, 4G lento e engasgando) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
+o "‖" do YouTube no meio da imagem no começo do vídeo, imagem e som juntos, o iPhone pausando vídeo com som, 4G lento e engasgando), o controle a fundo (código digitado, colado ou trocado no meio da conexão, TV com o relógio
+errado, servidor que engole a conexão, celular e TV em servidores diferentes, TV fechada sem avisar) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
 que o dono não deixa passar fora do YouTube), se o `formatos.js` bate com o formato e se a duração (`d`) bate com a de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
