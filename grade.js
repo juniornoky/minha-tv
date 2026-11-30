@@ -251,7 +251,8 @@
       var p = linhas[min];
       return { min: min - INICIO_GRADE * 60, programa: p, fora: p === 'FORA DO AR', eps: p && p !== 'FORA DO AR' ? doPrograma(p) : [] };
     }).filter(function (s) { return s.fora || s.eps.length; });
-    if (!slots.length) return (cacheGrade[chaveCache] = null);
+    // nenhum programa da grade tem episódio (só "fora do ar"): sem grade nesse dia, vale a programação antiga
+    if (!slots.some(function (s) { return !s.fora; })) return (cacheGrade[chaveCache] = null);
     var temFora = slots.some(function (s) { return s.fora; });
     if (slots[0].min > 0) {
       if (temFora) slots.unshift({ min: 0, programa: 'FORA DO AR', fora: true, eps: [] });

@@ -49,9 +49,10 @@ const AXE = fs.readFileSync(require.resolve('axe-core/axe.min.js'), 'utf8');
     ok(await k.evaluate(() => document.documentElement.lang === 'pt-BR'), 'página declarada em português');
 
     secao('Desempenho:');
-    const arquivos = ['index.html', 'estilo.css', 'app.js', 'grade.js', 'catalogo.js'];
+    const arquivos = ['index.html', 'estilo.css', 'app.js', 'grade.js', 'grades.js', 'catalogo.js', 'formatos.js', 'conexao.js'];
     const peso = arquivos.reduce((s, f) => s + fs.statSync(path.join(RAIZ, f)).size, 0);
-    ok(peso < 200 * 1024, `site inteiro pesa ${(peso / 1024).toFixed(0)} KB (o TV 90 pesa ~2.700 KB só na página inicial)`);
+    const comprimido = arquivos.reduce((s, f) => s + require('zlib').gzipSync(fs.readFileSync(path.join(RAIZ, f))).length, 0);
+    ok(peso < 350 * 1024 && comprimido < 120 * 1024, `site inteiro pesa ${(peso / 1024).toFixed(0)} KB (${(comprimido / 1024).toFixed(0)} KB comprimido, como chega pela internet; o TV 90 pesa ~2.700 KB só na página inicial)`);
     const d = await pagina(b);
     await d.goto(URL); await d.waitForTimeout(300);
     const t = await d.evaluate(() => { const n = performance.getEntriesByType('navigation')[0]; return { dom: Math.round(n.domContentLoadedEventEnd), load: Math.round(n.loadEventEnd) }; });

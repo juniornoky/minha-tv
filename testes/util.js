@@ -1,5 +1,5 @@
 // Peças comuns dos testes de navegador: servidor local, YouTube falso e verificações.
-const http = require('http'), fs = require('fs'), path = require('path');
+const http = require('http'), fs = require('fs'), path = require('path'), zlib = require('zlib');
 const { chromium, devices } = require('playwright');
 const RAIZ = path.join(__dirname, '..');
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css', '.json': 'application/json' };
@@ -12,7 +12,10 @@ function servidor(porta, extras = {}) {
     let f = path.join(RAIZ, url);
     if (f.startsWith(RAIZ) && fs.existsSync(f) && fs.statSync(f).isDirectory()) f = path.join(f, 'index.html'); // como os servidores de verdade
     if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end('não existe'); return; }
-    r.writeHead(200, { 'Content-Type': TIPOS[path.extname(f)] || 'application/octet-stream' }); r.end(fs.readFileSync(f));
+    // como o GitHub Pages: texto vai comprimido (gzip) quando o navegador aceita
+    const tipo = TIPOS[path.extname(f)] || 'application/octet-stream', corpo = fs.readFileSync(f);
+    if (/text|json/.test(tipo) && /gzip/.test(q.headers['accept-encoding'] || '')) { r.writeHead(200, { 'Content-Type': tipo, 'Content-Encoding': 'gzip' }); r.end(zlib.gzipSync(corpo)); return; }
+    r.writeHead(200, { 'Content-Type': tipo }); r.end(corpo);
   });
   return new Promise((ok) => srv.listen(porta, () => ok(srv)));
 }
@@ -51,7 +54,8 @@ window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
     __yt.cortes = __yt.cortes || []; __yt.fins = __yt.fins || 0; __yt.anuncios = __yt.anuncios || 0;
     const A = cfg.anuncio, vel = () => cfg.velocidade || 1;
     const durPrograma = () => cfg.duracao || durReal(self._vid);
-    const emAnuncio = () => (A.em <= 1 ? A.em * durPrograma() : A.em);
+    // "depois": o anúncio entra N segundos depois do ponto em que o vídeo começou (não depende da duração)
+    const emAnuncio = () => (A.depois != null ? (self._iniCarga || 0) + A.depois : A.em <= 1 ? A.em * durPrograma() : A.em);
     const tPrograma = () => Math.min(durPrograma(), (self._ini || 0) + (self._s === 1 && !self._ad ? (Date.now() - self._t0) / 1000 * vel() : 0));
     if (A) setInterval(() => {
       if (!vivo || self._s !== 1 || !self._vid) return;
@@ -65,6 +69,7 @@ window.YT = { PlayerState: { UNSTARTED: -1, ENDED: 0, PLAYING: 1, PAUSED: 2, BUF
       if (self._vid && (self._s === 1 || self._s === 0)) __yt.cortes.push({ id: self._vid, t: tPrograma(), d: durPrograma(), novo: o.videoId, anuncio: !!self._ad }); // onde o vídeo anterior foi cortado
       __yt.loads.push(o); self._vid = o.videoId; self._ad = 0; self._adFeito = false; self._ini = cfg.comecaEm != null ? cfg.comecaEm : (o.startSeconds || 0); self._s = cfg.demoraCarregar ? -1 : 3;
       if (cfg.comecaFr != null) self._ini = Math.floor(cfg.comecaFr * durPrograma());
+      self._iniCarga = self._ini;
       if (cfg.antesDoCorte != null) { const d = self.getDuration(), c = d <= 25 ? 0.6 : d <= 90 ? 3 : d <= 300 ? 10 : 20; self._ini = Math.max(0, d - c - cfg.antesDoCorte); }
       setTimeout(() => { if (!vivo) return;
         if (cfg.erroSempre || window.__ytErroProximo) { window.__ytErroProximo = false; window.__ytErro = o.videoId; opts.events.onError({ data: window.__ytCodigoErro || cfg.codigoErro || 150 }); return; }
@@ -122,6 +127,13 @@ async function pagina(b, opcoes = {}) {
     if (!opcoes.capas) await ctx.route(/i\.ytimg\.com/, (r) => r.abort());   // capas dos vídeos: os testes não saem para a internet
   }
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
+  // relógio dos testes: quarta-feira, 15h (o tempo continua andando). Sem isso o resultado dependeria da hora
+  // em que o teste roda: de madrugada algumas emissoras estão "fora do ar" na grade do dia. horaReal: true desliga.
+  if (!opcoes.horaReal) await ctx.addInitScript(`(() => { if (window.__relogioTeste) return; window.__relogioTeste = 1;
+    const R = Date, alvo = new R(2026, 11, 9, 15, 0, 0).getTime(), off = alvo - R.now();
+    function D(...a) { if (!new.target) return new R(R.now() + off).toString(); return a.length ? new R(...a) : new R(R.now() + off); }
+    D.prototype = R.prototype; D.now = () => R.now() + off; D.parse = R.parse; D.UTC = R.UTC;
+    window.Date = D; })();`);
   if (opcoes.servidores) await ctx.addInitScript(`window.MINHA_TV_SERVIDORES = ${JSON.stringify(opcoes.servidores)};`);
   // __ytConfig.duracao (todo vídeo com essa duração no player): o catálogo passa a dizer a mesma duração,
   // como na vida real (o "d" do catálogo é o medido no YouTube). Sem isso a TV acharia que é um anúncio.
@@ -131,13 +143,6 @@ async function pagina(b, opcoes = {}) {
     Object.defineProperty(window, 'MINHA_TV', { value: v, writable: true, configurable: true, enumerable: true });
   } });`);
   if (opcoes.antes) await ctx.addInitScript(opcoes.antes);
-  // relógio dos testes: quarta-feira, 15h (o tempo continua andando). Sem isso o resultado dependeria da hora
-  // em que o teste roda: de madrugada algumas emissoras estão "fora do ar" na grade do dia. horaReal: true desliga.
-  if (!opcoes.horaReal) await ctx.addInitScript(`(() => { if (window.__relogioTeste) return; window.__relogioTeste = 1;
-    const R = Date, alvo = new R(2026, 11, 9, 15, 0, 0).getTime(), off = alvo - R.now();
-    function D(...a) { if (!new.target) return new R(R.now() + off).toString(); return a.length ? new R(...a) : new R(R.now() + off); }
-    D.prototype = R.prototype; D.now = () => R.now() + off; D.parse = R.parse; D.UTC = R.UTC;
-    window.Date = D; })();`);
   const p = await ctx.newPage();
   p.erros = [];
   p.on('pageerror', (e) => p.erros.push(e.message));

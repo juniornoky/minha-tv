@@ -691,7 +691,8 @@
     if (!E || atual.t == null) return false;             // sem como saber: aceita o fim
     let t = 0, d = 0;
     try { t = player.getCurrentTime(); d = player.getDuration(); } catch (e) {}
-    const perto = (x) => x >= E - Math.max(30, corteFim(E) + 10);
+    // "perto do fim": até 30 s antes nos programas longos, bem menos nos curtos (num vídeo de 1 min, só os últimos 8 s)
+    const perto = (x) => x >= E - Math.max(corteFim(E) + 5, Math.min(30, E * 0.1));
     if (d > 0 && !naoBate(d, E) && perto(t)) return false; // acabou de verdade
     return !perto(atual.t);                              // a última posição do programa estava longe do fim
   }
@@ -808,7 +809,7 @@
     clearTimeout(timers.erro);
     // tentou todos os vídeos do canal e nenhum passou: para e avisa (em vez de ficar tentando para sempre)
     const total = emLista() ? (listas[est.modo] || []).length : canais[est.canal].videos.length;
-    if (++errosSeguidos >= Math.max(3, total)) {
+    if (++errosSeguidos >= Math.min(8, Math.max(3, total))) {   // até 8 tentativas (uns 5 s), não o canal inteiro
       atual = null; el.tela.classList.remove('corte', 'com-selo'); chiar(true); som.chiado(false);
       mensagem('SEM SINAL\nNenhum vídeo deste canal está passando agora. Troque de canal.');
       return;

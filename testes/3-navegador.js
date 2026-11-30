@@ -167,7 +167,7 @@ const doCanal = (p, tv, num) => p.evaluate(([tv, num]) => window.MINHA_TV.tvs[tv
     await r.goto(URL + '#anos90'); await r.waitForTimeout(300);
     let g = await verGuia('2026-11-29T15:20:00');
     ok(/Faustão|Copa|Brasil|Itália|Tetra|pênaltis|Intervalo|Chamada/.test(g[2]), 'domingo 15h: Globo com Faustão/Copa → ' + g[2].slice(0, 70));
-    ok(/Domingo Legal|Intervalo|Chamada/.test(g[1]), 'domingo 15h: SBT com Domingo Legal → ' + g[1].slice(0, 70));
+    ok(/Domingo Legal|Show de Calouros|Silvio Santos|Intervalo|Chamada/.test(g[1]), 'domingo 15h: SBT com Domingo Legal (ou Show de Calouros, conforme o ano da grade) → ' + g[1].slice(0, 70));
     g = await verGuia('2026-11-23T09:10:00');
     ok(/Xuxa|Colosso|Paquitas|Intervalo|Chamada/.test(g[2]), 'segunda 9h: Globo com Xuxa/TV Colosso → ' + g[2].slice(0, 70));
     g = await verGuia('2026-11-27T23:40:00');

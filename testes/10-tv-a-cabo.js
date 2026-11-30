@@ -23,8 +23,8 @@ const tecla = (p, key, keyCode) => p.evaluate(([key, keyCode]) => document.dispa
   ok(CFG.tvs.every((tv) => { const n = tv.canais.map((c) => c.num); return new Set(n).size === n.length && n.every((x) => /^\d{2}$/.test(x)); }), 'números com 2 dígitos e sem repetir em cada TV');
   ok(CFG.tvs.every((tv) => { const i = tv.canais.findIndex((c) => c.cabo); return i > 0 && tv.canais.slice(i).every((c) => c.cabo); }), 'canais abertos primeiro, depois os de cabo (a memória antiga do canal continua valendo)');
   ok(cabo.flat().every((c) => c.videos.filter((v) => !v.intervalo).length >= 2 && c.videos.some((v) => v.intervalo)), 'todo canal de cabo tem pelo menos 2 programas e 1 intervalo');
-  const todos = CFG.tvs.flatMap((tv) => tv.canais.flatMap((c) => c.videos.map((v) => v.id)));
-  ok(new Set(todos).size === todos.length, `nenhum vídeo repetido no catálogo inteiro (${todos.length} vídeos)`);
+  // a mesma TV não repete vídeo (a dos 90 e a dos 2000 podem ter o mesmo, como uma reprise)
+  ok(CFG.tvs.every((tv) => { const ids = tv.canais.flatMap((c) => c.videos.map((v) => v.id)); return new Set(ids).size === ids.length; }), `nenhum vídeo repetido dentro de cada TV (${CFG.tvs.map((tv) => tv.canais.reduce((n, c) => n + c.videos.length, 0)).join(' + ')} vídeos)`);
   ok(cabo.every((l) => l.some((c) => c.videos.some((v) => v.kids))), 'cada TV tem desenhos de cabo para o modo Kids');
   ok(cabo.every((l) => l.some((c) => c.videos.some((v) => v.musica))), 'cada TV tem clipes de cabo para o modo Música');
 

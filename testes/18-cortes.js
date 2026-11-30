@@ -28,7 +28,7 @@ const semErros = (p, onde) => ok(!p.erros.length, onde + ': nenhum erro de JavaS
     secao('Programação rodando rápido (o vídeo anda 150× mais rápido): toda troca sozinha é no fim do programa');
     for (const era of ['anos90', 'anos2000']) {
       for (const modo of ['aovivo', 'classico']) {
-        const p = await abrir(era, modo, { velocidade: 150 });
+        const p = await abrir(era, modo, { velocidade: modo === 'aovivo' ? 500 : 150 });   // programas longos: no Ao Vivo, mais rápido
         const meio = [];
         let trocas = 0;
         for (let c = 0; c < 4; c++) {
@@ -47,15 +47,15 @@ const semErros = (p, onde) => ok(!p.erros.length, onde + ': nenhum erro de JavaS
 
     secao('Anúncio do YouTube no meio do programa (o player informa a duração do anúncio por alguns segundos):');
     const variantes = [
-      ['tempo do programa com a duração do anúncio (pior caso)', { modo: 'misto' }],
-      ['tempo e duração do anúncio', {}],
-      ['anúncio com outro id de vídeo', { outroId: true }],
-      ['fim do anúncio dispara "acabou"', { fimEvento: true }],
-      ['anúncio logo no começo, antes do programa', { em: 0.38, fimEvento: true }]
+      ['tempo do programa com a duração do anúncio (pior caso)', { modo: 'misto', depois: 15 }],
+      ['tempo e duração do anúncio', { depois: 15 }],
+      ['anúncio com outro id de vídeo', { outroId: true, depois: 15 }],
+      ['fim do anúncio dispara "acabou"', { fimEvento: true, depois: 15 }],
+      ['anúncio logo no começo, antes do programa', { fimEvento: true, depois: 0 }]
     ];
     for (const era of ['anos90', 'anos2000']) {
       for (const [nome, v] of variantes) {
-        const p = await abrir(era, 'classico', { velocidade: 10, comecaFr: 0.38, anuncio: Object.assign({ em: 0.4, dur: 15 }, v) });
+        const p = await abrir(era, 'classico', { velocidade: 10, comecaFr: 0.38, anuncio: Object.assign({ dur: 15 }, v) });
         const id0 = await idAgora(p);
         await ate(p, () => __yt.anuncios >= 1, null, 8000);
         await p.waitForTimeout(3500);   // o anúncio (1,5 s) acaba e o programa volta
