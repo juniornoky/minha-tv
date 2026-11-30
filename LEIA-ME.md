@@ -42,7 +42,17 @@ Nos canais de cabo, quase tudo o que sobrou daquela época no YouTube são **int
 A FX dos anos 2000 ficou de fora porque quase não há vídeos dela no YouTube; no lugar entrou o canal Fox.
 
 ## Os 4 modos (botão **Modo** na barra, MENU ou teclas coloridas no celular, ou tecla `O`)
-- **Ao Vivo** (começa nele): cada emissora passa o que passava **naquele dia e horário**: Xuxa e TV Colosso de manhã, Chaves à tarde, Jornal Nacional e novela à noite, Faustão e Domingo Legal no domingo, Jô Soares de madrugada… Entre um programa e outro entra um **intervalo comercial** da própria emissora. Quem liga no mesmo minuto vê o mesmo programa. De madrugada, ou quando faltar programa para aquela hora, entra reprise de um programa da noite.
+- **Ao Vivo** (começa nele): **a grade do dia, como no jornal.** Cada dia, cada TV sorteia um **ano** (a dos 90, de
+  1990 a 1999; a dos 2000, de 2000 a 2010) e cada emissora aberta passa a grade **daquele dia da semana naquele ano**, das
+  6h à madrugada: na Globo de uma segunda de 1995, Telecurso às 6h, Bom Dia Brasil, TV Colosso às 8h, Globo Esporte,
+  Jornal Hoje, Sessão da Tarde, Jornal Nacional às 20h, a novela das oito, Jornal da Globo e o Corujão; no domingo,
+  Esporte Espetacular, futebol, Faustão e Fantástico. Entre um episódio e outro entra o **intervalo comercial** da
+  emissora. As que encerravam a programação ficam **fora do ar** de madrugada (barras coloridas) e voltam de manhã.
+  O ano do dia aparece no guia e no letreiro do canal, e o guia mostra a grade do dia inteiro do canal escolhido.
+  Quem liga no mesmo minuto vê o mesmo programa, em qualquer aparelho. A grade fica no arquivo `grades.js` (dá para
+  editar: cada linha é um horário e um programa, com os anos em que ele passava). Nada é cortado no meio: o horário é
+  preenchido com o que cabe, e o próximo programa começa um pouco antes ou depois da hora, como na TV de verdade.
+  Os canais de cabo continuam com a programação por horário de antes.
 - **Clássico:** cada canal sorteia os programas dele, a qualquer hora.
 - **Kids:** só desenhos e programas infantis, de todas as emissoras. Canal ▲▼ pula para o próximo.
 - **Música:** só clipes, um atrás do outro. Canal ▲▼ pula de clipe.
@@ -137,7 +147,7 @@ Tudo fica no `catalogo.js`:
 - `rotulo`: texto do botão de cada TV ("Anos 90" e "Anos 2000").
 - `marca`: o nome escrito na frente da TV.
 - `nome` e `num` de cada canal.
-- Em cada vídeo: `dias`, `h` (horário), `kids`, `musica`, `intervalo` e `d` (duração em segundos, para a grade Ao Vivo
+- Em cada vídeo: `p` (o programa da grade do dia a que ele pertence, igual ao nome no `grades.js`), `dias`, `h` (horário), `kids`, `musica`, `intervalo` e `d` (duração em segundos, para a grade Ao Vivo
   ser igual em todo aparelho desde a primeira visita) — explicado no começo do arquivo.
 
 > Por que não "TV 90"? É o nome de outro site (tv90.com.br). Se você publicar com o mesmo nome, pode confundir as pessoas e dar problema com o dono. Escolha um nome seu.
@@ -152,7 +162,8 @@ Tudo fica no `catalogo.js`:
 | `index.html` | a página |
 | `estilo.css` | o visual (salas, TVs, controle) |
 | `app.js` | o funcionamento (player, troca de TV, guia, meus vídeos) |
-| `grade.js` | a grade ao vivo por dia e hora |
+| `grade.js` | a grade ao vivo: monta o dia de cada canal |
+| `grades.js` | a grade de programação de cada emissora aberta, por dia da semana e ano |
 | `catalogo.js` | as duas TVs, as emissoras e os vídeos com dia e horário |
 | `formatos.js` | o formato de cada vídeo (4:3, 16:9 ou janela), para a imagem caber inteira |
 | `FONTES.md` | a lista dos vídeos iniciais com os links do YouTube |
@@ -168,7 +179,7 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 18 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 19 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
@@ -182,7 +193,8 @@ celular, em todos os caminhos), uma bateria profunda do iPhone (o YouTube de ver
 o "‖" do YouTube no meio da imagem no começo do vídeo, imagem e som juntos, o iPhone pausando vídeo com som, 4G lento e engasgando), o controle a fundo (código digitado, colado ou trocado no meio da conexão, TV com o relógio
 errado, servidor que engole a conexão, celular e TV em servidores diferentes, TV fechada sem avisar), os cortes no meio do programa (horas de programação rodando rápido, anúncio do YouTube
 no meio do vídeo, falha de internet no meio, "acabou" falso do player, pausa do aparelho no Ao Vivo, duração errada
-guardada no aparelho) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
+guardada no aparelho), a grade do dia (21 dias seguidos em cada canal: o programa certo em cada horário, o ano sorteado
+igual em todo aparelho, nada cortado na troca de horário, emissora fora do ar de madrugada e voltando de manhã) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
 que o dono não deixa passar fora do YouTube), se o `formatos.js` bate com o formato e se a duração (`d`) bate com a de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 

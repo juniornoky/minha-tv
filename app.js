@@ -455,7 +455,7 @@
     chiar(false);
     if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
     el.tv.classList.remove('ligada', 'precisa-toque');
-    el.tela.classList.remove('precisa-toque', 'pausado', 'sinal-fraco', 'corte', 'com-selo');
+    el.tela.classList.remove('precisa-toque', 'pausado', 'sinal-fraco', 'corte', 'com-selo', 'fora-do-ar');
     pausouEm = 0;
     [el.canal, el.info, el.vol].forEach((n) => n.classList.remove('mostra'));
     mensagem('');
@@ -517,10 +517,17 @@
     let prog = G.programacao(era, canal, Date.now(), { ruins: pulados(), duracoes: duracoesTodas() });
     if (!prog) prog = G.programacao(era, canal, Date.now(), { duracoes: duracoesTodas() });   // todos marcados: tenta de novo
     if (!prog) return null;
+    if (prog.foraDoAr) return { foraDoAr: true, volta: prog.volta, ano: prog.ano };
     let video = prog.video, inicio = prog.inicio;
     const acabouAgora = ultimoFim && ultimoFim.id === video.id && Date.now() - ultimoFim.quando < 6000;
-    if (prog.resta < 4 || acabouAgora) { video = prog.proximo; inicio = 0; }
-    return { video, inicio };
+    if (prog.resta < 4 || acabouAgora) {
+      if (prog.proximo) { video = prog.proximo; inicio = 0; }
+      else {   // depois deste vem o fim da programação (fora do ar)
+        const q = G.programacao(era, canal, Date.now() + (prog.resta + 1) * 1000, { ruins: pulados(), duracoes: duracoesTodas() });
+        if (q && q.foraDoAr) return { foraDoAr: true, volta: q.volta, ano: q.ano };
+      }
+    }
+    return { video, inicio, programa: prog.programa, ano: prog.ano };
   }
 
   function sintonizar(fim, porErro) {
@@ -533,7 +540,9 @@
     if (automatico) { el.tela.classList.add('corte'); chiar(false); }   // como na TV: um corte rápido para o preto
     else { el.tela.classList.remove('corte'); mostrarCanal(); chiar(true); }
     mensagem('');
+    el.tela.classList.remove('fora-do-ar'); clearTimeout(timers.volta);
     const esc = escolher(fim === true);
+    if (esc && esc.foraDoAr) { foraDoAr(esc); return; }
     if (!esc || esc.vazio) {
       atual = null;
       el.tela.classList.remove('corte'); chiar(true);
@@ -544,7 +553,7 @@
     let inicio = esc.inicio;
     const d = duracoesTodas()[esc.video.id];
     if (d && inicio > d - 3) inicio = 0;
-    atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false, esperado: duracoesBrutas()[esc.video.id], t: Math.floor(inicio) };   // t: onde o programa está (para continuar dele)
+    atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false, esperado: duracoesBrutas()[esc.video.id], t: Math.floor(inicio), programa: esc.programa || null, ano: esc.ano || null };   // t: onde o programa está (para continuar dele)
     encaixar();
     aprenderFormato(esc.video.id);
     if (semYT) { // sem YouTube: mostra o canal e o programa, com chiado mudo
@@ -563,6 +572,21 @@
     if (!automatico) mostrarInfo(4000);
     else if (!esc.video.intervalo) mostrarInfo(3000);   // comercial entra sem letreiro, como na TV
     vigiarToque(0);
+    publicarEstado();
+  }
+
+  // A emissora encerrou a programação (grade do dia): barras coloridas até a hora de voltar, como na época.
+  function foraDoAr(esc) {
+    atual = null;
+    el.tela.classList.remove('corte', 'com-selo'); el.tela.classList.add('fora-do-ar');
+    chiar(false); som.chiado(false);
+    if (player && playerPronto) { try { player.stopVideo(); } catch (e) {} }
+    const v = new Date(esc.volta || Date.now() + 3600e3);
+    mensagem('FORA DO AR\nA programação volta às ' + String(v.getHours()).padStart(2, '0') + 'h' + String(v.getMinutes()).padStart(2, '0'));
+    // confere de tempos em tempos (um timer de horas pode atrasar com o aparelho em repouso)
+    clearTimeout(timers.volta);
+    const volta = esc.volta || Date.now() + 3600e3;
+    timers.volta = setInterval(() => { if (ligada && Date.now() >= volta) { clearInterval(timers.volta); sintonizar(); } }, 15000);
     publicarEstado();
   }
 
@@ -922,7 +946,8 @@
   function mostrarInfo(ms) {
     if (!ligada) return;
     const c = (atual && atual.origem) || canais[est.canal];
-    el.nome.textContent = (emLista() ? modoNome(est.modo).toUpperCase() + ' · ' : '') + (c.cabo ? 'CABO ' : 'CANAL ') + c.num + ' · ' + c.nome.toUpperCase();
+    el.nome.textContent = (emLista() ? modoNome(est.modo).toUpperCase() + ' · ' : '') + (c.cabo ? 'CABO ' : 'CANAL ') + c.num + ' · ' + c.nome.toUpperCase() +
+      (atual && atual.ano && est.modo === 'aovivo' ? ' · ' + atual.ano : '');
     el.titulo.textContent = atual ? atual.video.t : '';
     el.vol.classList.remove('mostra'); // volume e informações não aparecem juntos
     piscar(el.info, ms || 5000);
@@ -1040,7 +1065,9 @@
     const d = G.diaTV(agora), h = new Date(agora);
     const hora = String(h.getHours()).padStart(2, '0') + 'h' + String(h.getMinutes()).padStart(2, '0');
     $('#guiaTitulo').textContent = 'Guia · ' + tvCfg(era).rotulo;
-    $('#guiaPeriodo').textContent = 'Ao vivo agora: ' + NOMES_DIA[d.dia] + ', ' + hora + '. ' +
+    const anoDia = G.anoDoDia && G.anoDoDia(era, agora);
+    $('#guiaPeriodo').textContent = 'Ao vivo agora: ' + NOMES_DIA[(G.gradeDoDia && anoDia ? G.gradeDoDia(era, canais[0], agora) || d : d).dia] + ', ' + hora +
+      (anoDia ? ' · hoje esta TV está em ' + anoDia : '') + '. ' +
       (est.modo === 'aovivo' ? 'Toque num canal para assistir.' : 'Você está no modo ' + modoNome(est.modo) + '; tocar num canal volta para o Ao Vivo.');
     const opc = { ruins: pulados(), duracoes: duracoesTodas() };
     const abas = $('#guiaAbas');
@@ -1049,15 +1076,37 @@
     $('#guiaLista').innerHTML = canais.map((c, i) => {
       if (temCabo() && faixaDe(c) !== guiaFaixa) return '';
       const pr = G.programacao(era, c, agora, opc) || G.programacao(era, c, agora, { duracoes: opc.duracoes });
-      const dep = G.depois(era, c, agora, opc);
+      const gd = G.gradeDoDia(era, c, agora, opc);
+      let agoraTxt, depoisTxt;
+      if (gd) {   // canal com grade do dia: o programa da grade e o próximo horário
+        const k = gd.slots.findIndex((s) => s.ini <= agora && agora < s.fim), s = gd.slots[k], prox = gd.slots[k + 1];
+        agoraTxt = pr && pr.foraDoAr ? 'Fora do ar' : (s ? s.programa : '') + (pr && pr.video && !pr.video.intervalo && s && pr.video.p !== s.programa ? ' · ' + pr.video.t : '');
+        depoisTxt = prox ? prox.horaGrade + ' · ' + (prox.foraDoAr ? 'fim da programação' : prox.programa) : '—';
+      } else {
+        const dep = G.depois(era, c, agora, opc);
+        agoraTxt = pr && pr.video ? pr.video.t : 'sem vídeos';
+        depoisTxt = dep ? dep.t : '—';
+      }
       return `<li class="${i === est.canal && !emLista() ? 'atual' : ''}"><button type="button" data-canal="${i}">
         <span class="g-num">${escHtml(c.num)}</span>
         <span class="g-txt"><b>${escHtml(c.nome)}</b>
-          <span>Agora: ${pr ? escHtml(pr.video.t) : 'sem vídeos'}</span>
-          <small>Depois: ${dep ? escHtml(dep.t) : '—'}</small></span>
+          <span>Agora: ${escHtml(agoraTxt)}</span>
+          <small>Depois: ${escHtml(depoisTxt)}</small></span>
       </button></li>`;
     }).join('');
+    gradeNoGuia(emLista() ? 0 : est.canal);
   }
+  // A grade do dia inteiro do canal em destaque no guia (o atual ou o que a pessoa está escolhendo)
+  function gradeNoGuia(i) {
+    const caixa = $('#guiaDia'); if (!caixa) return;
+    const c = canais[i], agora = Date.now();
+    const gd = c && G.gradeDoDia(era, c, agora, { ruins: pulados(), duracoes: duracoesTodas() });
+    if (!gd) { caixa.hidden = true; return; }
+    caixa.hidden = false;
+    caixa.innerHTML = `<b>Grade de hoje · ${escHtml(c.nome)} · ${gd.ano}</b>` + gd.slots.map((s) =>
+      `<span class="${s.ini <= agora && agora < s.fim ? 'agora' : ''}">${escHtml(s.horaGrade)} ${escHtml(s.foraDoAr ? 'Fora do ar' : s.programa)}</span>`).join('');
+  }
+  $('#guiaLista').addEventListener('focusin', (e) => { const b = e.target.closest('[data-canal]'); if (b) gradeNoGuia(Number(b.dataset.canal)); });
   function trocarAbaGuia(f) {
     guiaFaixa = f === 'cabo' ? 'cabo' : 'aberta';
     desenharGuia();
@@ -1456,7 +1505,7 @@
       const dlg = document.querySelector('dialog[open]');
       sala.estado({
         ligada, era, tv: tvCfg(era).rotulo, canal: c.num || '', nome: c.nome || '', cabo: !!c.cabo,
-        titulo: atual ? atual.video.t : '', modo: est.modo, modoNome: modoNome(est.modo),
+        titulo: atual ? atual.video.t : (el.tela && el.tela.classList.contains('fora-do-ar') ? 'Fora do ar' : ''), modo: est.modo, modoNome: modoNome(est.modo),
         volume: est.volume, mudo: !!est.mudo, semSom: !!(el.somOff && !el.somOff.hidden), sleep: sleepMin, menu: dlg ? dlg.id.replace('dlg', '').toLowerCase() : ''
       });
     }, 120);

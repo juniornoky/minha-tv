@@ -10,7 +10,7 @@ const FUSO = process.env.TZ || 'padrão';
 if (!process.env.SO_GRADE) {
   console.log('Catálogo:');
   const DIAS_OK = /^(TODOS|SEMANA|FDS|SEG_A_SAB|DOM|SEG|TER|QUA|QUI|SEX|SAB)(\|(TODOS|SEMANA|FDS|SEG_A_SAB|DOM|SEG|TER|QUA|QUI|SEX|SAB))*$/;
-  const CHAVES = new Set(['id', 't', 'dias', 'h', 'per', 'kids', 'musica', 'intervalo', 'd']);
+  const CHAVES = new Set(['id', 't', 'dias', 'h', 'per', 'kids', 'musica', 'intervalo', 'd', 'p']);
   const nCanais = CFG.tvs.map((tv) => tv.canais.length);
   ok(new Set(nCanais).size === 1, 'as duas TVs têm o mesmo número de canais: ' + nCanais.join(' x '));
   CFG.tvs.forEach((tv) => {

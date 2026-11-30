@@ -10,6 +10,12 @@ const confereGrade = (p, tv, num) => p.evaluate(([tv, num]) => {
   const id = (__yt.loads.at(-1) || {}).videoId; const v = canal.videos.find((x) => x.id === id);
   if (!v) return 'vídeo de fora do canal: ' + id;
   const agora = Date.now(), H = new Date(agora).getHours(), dia = Grade.diaTV(agora).dia;
+  if (Grade.temGrade(tv, canal)) {   // canal com grade do dia: o programa tem que ser o do horário (ou o vizinho, na virada)
+    const gd = Grade.gradeDoDia(tv, canal, agora); if (!gd || v.intervalo || !v.p) return '';
+    const k = gd.slots.findIndex((s) => s.ini <= agora && agora < s.fim);
+    const ok = [k - 1, k, k + 1].some((j) => gd.slots[j] && gd.slots[j].programa === v.p);
+    return ok ? '' : `fora da grade: "${v.t}" às ${H}h de ${dia} (grade: ${k >= 0 ? gd.slots[k].programa : '?'})`;
+  }
   const certos = canal.videos.filter((x) => !x.intervalo && (x.h || x.dias) && Grade.casaDia(x.dias, dia) && Grade.casaHora(x, H));
   if (certos.length && !v.intervalo && !certos.includes(v)) return `fora do horário: "${v.t}" às ${H}h de ${dia}`;
   return '';
@@ -19,7 +25,7 @@ const confereGrade = (p, tv, num) => p.evaluate(([tv, num]) => {
   const srv = await servidor(PORTA); const b = await navegador();
   try {
     secao('Sessão longa (TV ligada por 30 horas de relógio, 400 programas):');
-    let p = await pagina(b);
+    let p = await pagina(b, { horaReal: true });
     await p.clock.install({ time: new Date('2026-11-23T07:00:00') });
     await p.goto(URL + '#anos90'); await p.waitForTimeout(300);
     await p.click(LIGA); await p.waitForTimeout(600);
@@ -43,7 +49,7 @@ const confereGrade = (p, tv, num) => p.evaluate(([tv, num]) => {
     semErros(p, 'sessão longa');
 
     secao('Virada de hora no meio de um programa:');
-    p = await pagina(b);
+    p = await pagina(b, { horaReal: true });
     await p.clock.install({ time: new Date('2026-11-23T11:59:30') });
     await p.goto(URL + '#anos90'); await p.click(LIGA); await p.waitForTimeout(500);
     await p.keyboard.press('0'); await p.keyboard.press('5'); await p.waitForTimeout(400);

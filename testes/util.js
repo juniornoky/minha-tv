@@ -131,6 +131,13 @@ async function pagina(b, opcoes = {}) {
     Object.defineProperty(window, 'MINHA_TV', { value: v, writable: true, configurable: true, enumerable: true });
   } });`);
   if (opcoes.antes) await ctx.addInitScript(opcoes.antes);
+  // relógio dos testes: quarta-feira, 15h (o tempo continua andando). Sem isso o resultado dependeria da hora
+  // em que o teste roda: de madrugada algumas emissoras estão "fora do ar" na grade do dia. horaReal: true desliga.
+  if (!opcoes.horaReal) await ctx.addInitScript(`(() => { if (window.__relogioTeste) return; window.__relogioTeste = 1;
+    const R = Date, alvo = new R(2026, 11, 9, 15, 0, 0).getTime(), off = alvo - R.now();
+    function D(...a) { if (!new.target) return new R(R.now() + off).toString(); return a.length ? new R(...a) : new R(R.now() + off); }
+    D.prototype = R.prototype; D.now = () => R.now() + off; D.parse = R.parse; D.UTC = R.UTC;
+    window.Date = D; })();`);
   const p = await ctx.newPage();
   p.erros = [];
   p.on('pageerror', (e) => p.erros.push(e.message));

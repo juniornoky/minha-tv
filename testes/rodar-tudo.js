@@ -18,6 +18,7 @@ const TESTES = [
   ['16-iphone-profundo.js', 'iPhone profundo (botão do YouTube no começo, pausa do iPhone, 4G lento)'],
   ['17-controle.js', 'Controle a fundo (código, relógio errado na TV, servidores com problema, TV fechada)'],
   ['18-cortes.js', 'Cortes no meio do programa (anúncio do YouTube, falha no meio, "acabou" falso, pausa no Ao Vivo)'],
+  ['19-grade-do-dia.js', 'Grade do dia (programa certo no dia e na hora, ano sorteado, fora do ar de madrugada)'],
   ['12-youtube-de-verdade.js', 'Vídeos no YouTube de verdade (precisa de internet)']
 ];
 // atrás de um proxy (HTTPS_PROXY), o fetch do Node só usa o proxy com esta variável

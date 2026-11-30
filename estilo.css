@@ -501,6 +501,15 @@ body[data-era=anos2000] .dlg { background: #0e1824; }
 .x { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--borda); background: transparent; color: inherit; font-size: 18px; cursor: pointer; }
 
 .guia { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+/* a grade do dia do canal em destaque, como no jornal */
+.guia-dia { margin: 0 0 10px; padding: 8px 10px; border-radius: 12px; background: rgba(0, 0, 0, .3); border: 1px solid var(--borda);
+  display: flex; flex-wrap: wrap; gap: 3px 12px; font: 600 13px/1.35 var(--ui); color: var(--suave); max-height: 9.5em; overflow: auto; }
+.guia-dia[hidden] { display: none; }
+.guia-dia b { flex-basis: 100%; color: #fff; font-size: 14px; }
+.guia-dia .agora { color: var(--acc); font-weight: 800; }
+/* emissora fora do ar: barras coloridas, como no fim da programação */
+.tela.fora-do-ar { background: linear-gradient(90deg, #bfbfbf 0 14.28%, #bfbf00 0 28.57%, #00bfbf 0 42.85%, #00bf00 0 57.14%, #bf00bf 0 71.42%, #bf0000 0 85.71%, #0000bf 0); }
+.tela.fora-do-ar > iframe, .tela.fora-do-ar > div.ponto-player { visibility: hidden; }
 .guia button {
   width: 100%; display: grid; grid-template-columns: 54px 1fr; gap: 12px; align-items: center; text-align: left;
   padding: 10px 12px; border-radius: 12px; border: 1px solid var(--borda); background: rgba(0, 0, 0, .25);

@@ -116,7 +116,7 @@ const doCanal = (p, tv, num) => p.evaluate(([tv, num]) => window.MINHA_TV.tvs[tv
     ok(!p.erros.length, 'nenhum erro de JavaScript' + (p.erros.length ? ': ' + p.erros.join(' | ') : ''));
 
     secao('Sleep e troca de TV:');
-    const z = await pagina(b);
+    const z = await pagina(b, { horaReal: true });
     await z.clock.install({ time: new Date('2026-11-23T21:00:00') });
     await z.goto(URL + '#anos90'); await z.click('.botoeira [data-acao=liga]'); await z.waitForTimeout(500);
     await z.keyboard.press('s'); await z.waitForTimeout(150);
@@ -157,7 +157,7 @@ const doCanal = (p, tv, num) => p.evaluate(([tv, num]) => window.MINHA_TV.tvs[tv
     ok(!h.erros.length, 'nenhum erro de JavaScript' + (h.erros.length ? ': ' + h.erros.join(' | ') : ''));
 
     secao('Viagem no tempo (relógio):');
-    const r = await pagina(b);
+    const r = await pagina(b, { horaReal: true });
     const verGuia = async (data) => {
       await r.clock.setFixedTime(new Date(data)); await r.keyboard.press('g'); await r.waitForTimeout(150);
       const t = await r.evaluate(() => [...document.querySelectorAll('#guiaLista li')].map((li) => li.innerText.replace(/\s+/g, ' ')));
