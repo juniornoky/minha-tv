@@ -33,7 +33,15 @@
   let extras = limparExtras(MEM.ler('extras', {}));        // vídeos que você adicionou neste navegador
   let doArquivo = limparExtras(null);                       // vídeos do arquivo meus-videos.json (se existir)
   const titulos = MEM.ler('titulos', {});                   // títulos descobertos no YouTube
-  const duracoes = MEM.ler('duracoes', {});                 // durações descobertas pelo player
+  const duracoes = MEM.ler('duracoes', {});                 // durações descobertas pelo player (só dos vídeos fora do catálogo)
+  // Duração real de cada vídeo do catálogo (medida no player do YouTube). Vale mais que a "aprendida" no aparelho:
+  // assim um anúncio no meio do vídeo não estraga a grade, e TV e celular passam a mesma coisa na mesma hora.
+  const DUR_CATALOGO = {};
+  (CFG.tvs || []).forEach((t) => (t.canais || []).forEach((c) => (c.videos || []).forEach((v) => { if (v && v.id && v.d > 0) DUR_CATALOGO[v.id] = v.d; })));
+  if (Object.keys(duracoes).some((id) => DUR_CATALOGO[id] || !(duracoes[id] > 0))) {
+    Object.keys(duracoes).forEach((id) => { if (DUR_CATALOGO[id] || !(duracoes[id] > 0)) delete duracoes[id]; });
+    MEM.gravar('duracoes', duracoes);
+  }
   const ruins = MEM.ler('ruins', {});                       // vídeos com erro PERMANENTE (apagado, dono não deixa) -> quando
   const TRES_DIAS = 3 * 24 * 3600e3;
   // versões antigas guardavam qualquer erro (até internet oscilando) e canais inteiros ficavam "sem sinal": limpa uma vez
@@ -207,7 +215,9 @@
   // de "mais vídeos" do YouTube nunca aparece. Vinheta curta perde menos de 1 s; gravação longa, 20 s.
   const corteFim = (d) => (d <= 25 ? 0.6 : d <= 90 ? 3 : d <= 300 ? 10 : 20);
   const duracaoUtil = (d) => Math.max(1, Math.round(d - corteFim(d)));
-  const duracoesBrutas = () => Object.assign({}, doArquivo.duracoes, duracoes);
+  const duracoesBrutas = () => Object.assign({}, doArquivo.duracoes, duracoes, DUR_CATALOGO);
+  // a duração que o player informa não bate com a do programa: é anúncio do YouTube (ou leitura errada)
+  const naoBate = (d, E) => Math.abs(d - E) > Math.max(20, E * 0.15);
   const duracoesTodas = () => { const r = {}, b = duracoesBrutas(); Object.keys(b).forEach((id) => { r[id] = duracaoUtil(b[id]); }); return r; };
 
   /* ---------- sons feitos na hora (sem arquivos) ---------- */
@@ -517,7 +527,7 @@
     if (!ligada) return;
     if (!porErro) errosSeguidos = 0;
     const automatico = fim === true;       // acabou um programa e entra o próximo, sem ninguém mexer
-    clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco); clearTimeout(timers.revela);
+    clearTimeout(timers.toque); clearInterval(timers.fim); clearTimeout(timers.fraco); clearTimeout(timers.revela); clearTimeout(timers.continua); clearTimeout(timers.erro);
     el.tela.classList.remove('precisa-toque', 'sinal-fraco', 'pausado', 'com-selo');
     pausouEm = 0;
     if (automatico) { el.tela.classList.add('corte'); chiar(false); }   // como na TV: um corte rápido para o preto
@@ -534,7 +544,7 @@
     let inicio = esc.inicio;
     const d = duracoesTodas()[esc.video.id];
     if (d && inicio > d - 3) inicio = 0;
-    atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false };
+    atual = { video: esc.video, origem: esc.origem || null, desde: Date.now(), tocando: false, esperado: duracoesBrutas()[esc.video.id], t: Math.floor(inicio) };   // t: onde o programa está (para continuar dele)
     encaixar();
     aprenderFormato(esc.video.id);
     if (semYT) { // sem YouTube: mostra o canal e o programa, com chiado mudo
@@ -607,6 +617,8 @@
       aprender();
       vigiarFim();
     } else if (e.data === S.ENDED) {
+      // "acabou" com o programa ainda no meio (fim de anúncio, falha do player): continua o mesmo programa
+      if (atual && atual.tocando && !atual.continuou && fimFalso()) { atual.continuou = true; continuarDe(atual.t); return; }
       fimDoVideo();
     } else if (e.data === S.BUFFERING && atual && atual.tocando) {
       // a internet engasgou no meio do programa: em vez da bolinha do YouTube, "sinal fraco" (chiado sem som)
@@ -650,13 +662,37 @@
     mostrarSemSom();
   }
 
+  function fimFalso() {
+    const E = atual.esperado;
+    if (!E || atual.t == null) return false;             // sem como saber: aceita o fim
+    let t = 0, d = 0;
+    try { t = player.getCurrentTime(); d = player.getDuration(); } catch (e) {}
+    const perto = (x) => x >= E - Math.max(30, corteFim(E) + 10);
+    if (d > 0 && !naoBate(d, E) && perto(t)) return false; // acabou de verdade
+    return !perto(atual.t);                              // a última posição do programa estava longe do fim
+  }
+  // Põe de volta o mesmo programa onde ele estava (se o player não voltar sozinho, como depois de um anúncio).
+  function continuarDe(t, ms) {
+    clearTimeout(timers.continua);
+    timers.continua = setTimeout(() => {
+      if (!ligada || !atual || !player) return;
+      let s = -1; try { s = player.getPlayerState(); } catch (e) {}
+      if (s === 1 || s === 3) return;
+      try { player.loadVideoById({ videoId: atual.video.id, startSeconds: Math.floor(t || 0) }); } catch (e) {}
+    }, ms || 1200);
+  }
+
   // Volta a tocar depois de uma pausa que ninguém pediu. No Ao Vivo, depois de mais de 4 s parado,
   // sintoniza de novo: a programação andou enquanto o vídeo estava parado, como numa transmissão de verdade.
   function retomar() {
     if (!ligada || !player || !atual) return;
     const parado = pausouEm ? Date.now() - pausouEm : 0;
     pausouEm = 0;
-    if (est.modo === 'aovivo' && parado > 4000) { el.tela.classList.remove('pausado'); sintonizar(); return; }
+    if (est.modo === 'aovivo' && parado > 4000) {
+      const esc = escolher(false);
+      if (!esc || !esc.video || esc.video.id !== atual.video.id) { el.tela.classList.remove('pausado'); sintonizar(); return; }
+      try { player.seekTo(Math.floor(esc.inicio), true); } catch (e) {}   // o mesmo programa ainda no ar: só pula para onde a transmissão está
+    }
     atual.retomadoEm = Date.now();
     try { player.playVideo(); } catch (e) {}
     clearTimeout(timers.retoma);
@@ -682,8 +718,19 @@
     clearInterval(timers.fim);
     timers.fim = setInterval(() => {
       if (!ligada || !player || !atual || !atual.tocando) return;
-      let t = 0, d = 0;
-      try { t = player.getCurrentTime(); d = player.getDuration(); } catch (e) { return; }
+      let t = 0, d = 0, vid = null;
+      try { t = player.getCurrentTime(); d = player.getDuration(); const vd = player.getVideoData && player.getVideoData(); vid = vd && vd.video_id; } catch (e) { return; }
+      // anúncio do YouTube no meio do vídeo: o player passa a falar do anúncio (outro id ou outra duração).
+      // Não é o fim do programa: espera o programa voltar.
+      if (vid && vid !== atual.video.id) return;
+      const E = atual.esperado;
+      if (E && d > 0 && naoBate(d, E)) {
+        // a mesma duração diferente por mais de 2 min e meio não é anúncio: o vídeo é que tem outra duração
+        if (!atual.difDesde || Math.abs(d - atual.difD) > 2) { atual.difDesde = Date.now(); atual.difD = d; }
+        if (Date.now() - atual.difDesde < 150e3) return;
+        atual.esperado = d;
+      } else atual.difDesde = 0;
+      if (t > 0) atual.t = t;
       if (d > 0 && t >= d - corteFim(d)) fimDoVideo();
     }, 300);
   }
@@ -701,9 +748,11 @@
     if (!atual || !player) return;
     const id = atual.video.id;
     try {
-      const d = Math.round(player.getDuration());
-      if (d > 0 && duracoes[id] !== d) { duracoes[id] = d; MEM.gravar('duracoes', duracoes); }
       const dados = player.getVideoData ? player.getVideoData() : null;
+      if (dados && dados.video_id && dados.video_id !== id) return;      // anúncio passando: nada a aprender
+      // só dos vídeos fora do catálogo; fica a MAIOR duração vista (um anúncio informa uma duração menor)
+      const d = Math.round(player.getDuration());
+      if (!DUR_CATALOGO[id] && d > 0 && d > (duracoes[id] || 0)) { duracoes[id] = d; MEM.gravar('duracoes', duracoes); }
       if (dados && dados.title && !titulos[id]) {
         titulos[id] = String(dados.title).slice(0, 140); MEM.gravar('titulos', titulos);
         if (atual.video.t === 'Vídeo do YouTube') { atual.video.t = titulos[id]; mostrarInfo(3000); publicarEstado(); }
@@ -716,6 +765,15 @@
   function aoErro(e) {
     if (!atual) return;
     const id = atual.video.id, codigo = e && e.data;
+    // falha passageira com o programa já passando (internet oscilou): volta o MESMO programa de onde parou
+    if (atual.tocando && ![100, 101, 150].includes(codigo) && (atual.reerros || 0) < 2) {
+      atual.reerros = (atual.reerros || 0) + 1;
+      clearTimeout(timers.fraco); el.tela.classList.add('sinal-fraco'); if (!chiadoRAF) desenharChiado();
+      clearTimeout(timers.erro);
+      const t = atual.t || 0;
+      timers.erro = setTimeout(() => { if (ligada && atual && atual.video.id === id) { try { player.loadVideoById({ videoId: id, startSeconds: Math.floor(t) }); } catch (err) {} } }, 1500);
+      return;
+    }
     if ([100, 101, 150].includes(codigo)) { ruins[id] = Date.now(); MEM.gravar('ruins', ruins); aviso('Esse vídeo saiu do YouTube ou não pode passar aqui. Pulando…'); }
     else pulosAgora[id] = Date.now();
     clearTimeout(timers.erro);

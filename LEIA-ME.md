@@ -63,6 +63,10 @@ Os horários são **aproximados**, pela grade de cada época. Cada TV guarda o p
   pausar sozinho, ele volta a tocar e, no Ao Vivo, volta no ponto em que o programa estaria). Cada vídeo é **cortado um pouco
   antes do fim** e entra o próximo programa, então a tela de "mais vídeos" do YouTube nunca aparece. A troca automática de
   programa é um corte seco para o preto; o chiado fica para quando você troca de canal; internet engasgada vira "sinal fraco".
+- **O programa só troca no fim dele.** Se o YouTube passar um anúncio no meio do vídeo, a TV espera o programa voltar
+  (não confunde o fim do anúncio com o fim do programa). Se a internet falhar no meio, volta o mesmo programa de onde
+  parou. A duração de cada vídeo do catálogo é a medida no YouTube, igual em todos os aparelhos, então a TV e o celular
+  passam a mesma coisa na mesma hora.
 - **A imagem inteira, sem cortar nada:** o arquivo `formatos.js` diz o formato de cada vídeo (4:3, 16:9 ou "janela" = vídeo
   16:9 que é uma gravação 4:3 com faixas pretas dos lados). Gravação 4:3 enche a TV; vídeo largo aparece inteiro com faixa
   preta em cima e embaixo; as faixas laterais da "janela" ficam fora. O título e o logo do YouTube ficam numa faixa escondida
@@ -164,7 +168,7 @@ Tudo fica no `catalogo.js`:
 - Alguns donos de vídeo não deixam o vídeo passar fora do YouTube. O painel avisa quando você tenta adicionar um desses.
 
 ## Testes automáticos
-Na pasta `testes/` ficam 17 grupos de testes: código, catálogo e grade em 8 fusos horários,
+Na pasta `testes/` ficam 18 grupos de testes: código, catálogo e grade em 8 fusos horários,
 uso normal, situações ruins (YouTube lento ou fora do ar, vídeos quebrados, memória do navegador corrompida, tentativa
 de invasão pelo painel, uso frenético), 9 tamanhos de tela, acessibilidade, desempenho, a página de verificação,
 resistência (sessão longa, internet lenta, catálogo gigante), o celular como controle com o modo TV
@@ -176,7 +180,9 @@ tamanho de tela, YouTube escondido, sem pausa, corte antes do fim, sinal fraco),
 pixels da tela que a imagem aparece de verdade (na TV do site, na Smart TV com as teclas do controle e ligando pelo
 celular, em todos os caminhos), uma bateria profunda do iPhone (o YouTube de verdade herdando a classe do player,
 o "‖" do YouTube no meio da imagem no começo do vídeo, imagem e som juntos, o iPhone pausando vídeo com som, 4G lento e engasgando), o controle a fundo (código digitado, colado ou trocado no meio da conexão, TV com o relógio
-errado, servidor que engole a conexão, celular e TV em servidores diferentes, TV fechada sem avisar) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
+errado, servidor que engole a conexão, celular e TV em servidores diferentes, TV fechada sem avisar), os cortes no meio do programa (horas de programação rodando rápido, anúncio do YouTube
+no meio do vídeo, falha de internet no meio, "acabou" falso do player, pausa do aparelho no Ao Vivo, duração errada
+guardada no aparelho) e, por último, a conferência de **todos os vídeos no YouTube de verdade**, inclusive no player de verdade (pega o vídeo
 que o dono não deixa passar fora do YouTube), se o `formatos.js` bate com o formato e se a duração (`d`) bate com a de cada um (precisa de internet; sem internet ele é pulado).
 Para rodar num computador com Node.js:
 
