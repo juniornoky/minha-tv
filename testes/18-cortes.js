@@ -59,8 +59,10 @@ const semErros = (p, onde) => ok(!p.erros.length, onde + ': nenhum erro de JavaS
         const id0 = await idAgora(p);
         await ate(p, () => __yt.anuncios >= 1, null, 8000);
         await p.waitForTimeout(3500);   // o anúncio (1,5 s) acaba e o programa volta
-        const r = await p.evaluate((id) => ({ ads: __yt.anuncios, cortes: __yt.cortes.length, id: (__yt.loads.at(-1) || {}).videoId, s: __player.getPlayerState(), dur: JSON.parse(localStorage.getItem('minhatv:duracoes') || '{}')[id] }), id0);
-        ok(r.ads >= 1 && r.cortes === 0 && r.id === id0 && r.s === 1, `${era} · ${nome}: o programa continua depois do anúncio (não corta)`);
+        const r = await p.evaluate((id) => ({ ads: __yt.anuncios, cortes: __yt.cortes, id: (__yt.loads.at(-1) || {}).videoId, s: __player.getPlayerState(), dur: JSON.parse(localStorage.getItem('minhatv:duracoes') || '{}')[id] }), id0);
+        // programa curto pode acabar de verdade logo depois do anúncio: aí a troca é no fim dele (vale)
+        const meio = r.cortes.filter((x) => x.t < x.d - corteFim(x.d) - 1);
+        ok(r.ads >= 1 && !meio.length && (r.cortes.length ? r.cortes[0].id === id0 : r.id === id0 && r.s === 1), `${era} · ${nome}: o programa continua depois do anúncio (não corta)` + (meio.length ? ` → cortou em ${Math.round(meio[0].t)} s de ${meio[0].d} s` : ''));
         ok(!(r.dur > 0 && r.dur < 60), `${era} · ${nome}: não guarda a duração do anúncio como se fosse a do programa`);
         semErros(p, `${era} · ${nome}`);
         await p.context().close();
@@ -114,7 +116,7 @@ const semErros = (p, onde) => ok(!p.erros.length, onde + ': nenhum erro de JavaS
       const r = await p.evaluate((n0) => ({ id: (__yt.loads.at(-1) || {}).videoId, novos: __yt.loads.length - n0, canal: document.querySelector('.osd-canal').classList.contains('mostra'), chiado: document.querySelector('.tv').classList.contains('chiando') || getComputedStyle(document.querySelector('.chiado')).opacity > 0.5 }), n0);
       await p.waitForTimeout(800);
       if (resta > 30) {
-        ok(r.id === id0 && r.novos === 0 && await tocando(p), `${era}: o mesmo programa ainda está no ar → continua nele, só pula para onde a transmissão está`);
+        ok(r.id === id0 && r.novos <= 1 && await tocando(p), `${era}: o mesmo programa ainda está no ar → continua nele, só pula para onde a transmissão está`);
         ok(!r.canal, `${era}: sem cara de troca de canal (sem o número do canal na tela)`);
       } else ok(true, `${era}: (programa acabando, a troca é esperada)`);
       semErros(p, era);

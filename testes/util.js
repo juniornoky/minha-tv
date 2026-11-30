@@ -123,6 +123,13 @@ async function pagina(b, opcoes = {}) {
   }
   await ctx.route(/fonts\.(googleapis|gstatic)\.com/, (r) => r.abort());
   if (opcoes.servidores) await ctx.addInitScript(`window.MINHA_TV_SERVIDORES = ${JSON.stringify(opcoes.servidores)};`);
+  // __ytConfig.duracao (todo vídeo com essa duração no player): o catálogo passa a dizer a mesma duração,
+  // como na vida real (o "d" do catálogo é o medido no YouTube). Sem isso a TV acharia que é um anúncio.
+  await ctx.addInitScript(`Object.defineProperty(window, 'MINHA_TV', { configurable: true, get() { return undefined; }, set(v) {
+    const c = window.__ytConfig || {};
+    if (c.duracao && v && v.tvs) v.tvs.forEach((t) => t.canais.forEach((cn) => cn.videos.forEach((x) => { x.d = c.duracao; })));
+    Object.defineProperty(window, 'MINHA_TV', { value: v, writable: true, configurable: true, enumerable: true });
+  } });`);
   if (opcoes.antes) await ctx.addInitScript(opcoes.antes);
   const p = await ctx.newPage();
   p.erros = [];

@@ -691,7 +691,12 @@
     if (est.modo === 'aovivo' && parado > 4000) {
       const esc = escolher(false);
       if (!esc || !esc.video || esc.video.id !== atual.video.id) { el.tela.classList.remove('pausado'); sintonizar(); return; }
-      try { player.seekTo(Math.floor(esc.inicio), true); } catch (e) {}   // o mesmo programa ainda no ar: só pula para onde a transmissão está
+      // o mesmo programa ainda no ar: só pula para onde a transmissão está, sem chiado nem número do canal.
+      // Pede o vídeo de novo (no iPhone, depois do segundo plano, só "play" não faz voltar).
+      atual.retomadoEm = Date.now(); atual.t = Math.floor(esc.inicio); atual.tocando = false; atual.revelado = false;
+      try { player.loadVideoById({ videoId: atual.video.id, startSeconds: Math.floor(esc.inicio) }); } catch (e) {}
+      vigiarToque(0);
+      return;
     }
     atual.retomadoEm = Date.now();
     try { player.playVideo(); } catch (e) {}
